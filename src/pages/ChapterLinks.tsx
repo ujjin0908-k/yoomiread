@@ -4,7 +4,7 @@ import { db } from '../db';
 import { guessLanguage, newId, nextChapterNumber } from '../logic';
 import { toPicture } from '../picture';
 import { fetchCover } from '../import/cover';
-import { chapterNumber, extractChapter, extractChapterLinks, fetchPage, findContentsChapter, findContentsLink, scriptOnlyReason, type ChapterLink } from '../import/web';
+import { chapterNumber, extractChapter, extractChapterLinks, failedReadReason, fetchPage, findContentsChapter, findContentsLink, scriptOnlyReason, type ChapterLink } from '../import/web';
 import { guessNumbers, inRange } from '../import/range';
 import { webLink } from '../sources';
 import type { Book, Chapter } from '../types';
@@ -109,7 +109,7 @@ export function ChapterLinks({
       const id = findContentsChapter(rows, links, extractChapter(page.html));
       setStray(chapters.find((c) => c.id === id));
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not read that page.');
+      setError(failedReadReason(url) ?? (e instanceof Error ? e.message : 'Could not read that page.'));
     } finally {
       setStatus('');
     }

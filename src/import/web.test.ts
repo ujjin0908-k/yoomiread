@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { chapterNumber, extractChapter, extractChapterLinks, findContentsChapter, findContentsLink, looksLikeContents } from './web';
-import { checkWebUrl } from '../../netlify/edge-functions/fetch-page';
+import { ALLOWED_SITES, checkWebUrl } from '../../netlify/edge-functions/fetch-page';
+import { LINK_SITES } from './sites';
 
 describe('reading a web page', () => {
   it('keeps the story paragraphs and drops menus and scripts', () => {
@@ -34,6 +35,11 @@ describe('the page fetcher only reads allowed sites', () => {
   it('allows listed sites and their subdomains', () => {
     expect(checkWebUrl('https://page.kakao.com/content/1/viewer/2')).toBeInstanceOf(URL);
     expect(checkWebUrl('https://m.series.naver.com/novel/detail.series?productNo=1')).toBeInstanceOf(URL);
+    expect(checkWebUrl('https://ridibooks.com/books/1234567')).toBeInstanceOf(URL);
+  });
+  it('allows exactly the sites shown in the link sheet', () => {
+    expect(ALLOWED_SITES).toEqual(LINK_SITES.map((s) => s.host));
+    for (const site of LINK_SITES) expect(checkWebUrl(`https://${site.host}/`)).toBeInstanceOf(URL);
   });
   it('refuses everything else', () => {
     expect(checkWebUrl('https://example.com/')).toMatch(/not on the list/);

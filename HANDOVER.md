@@ -33,7 +33,7 @@ Installed on the phone as a web app and works offline once loaded. Your books, n
 
 - Library with shelves, reading progress, ratings and reviews.
 - Import: PDF, ePub, pasted text, and a web link (Kakao Page, Naver Series, futiledevices.blog, chrysanthemumgarden.org,
-  wuxiaworld.com and wtr-lab.com, see below).
+  wuxiaworld.com, wtr-lab.com and ridibooks.com, see below; the list is `src/import/sites.ts`).
 - Reader: Chinese or English view, font and paper themes, highlights in colours and folders, comments.
 - Translation: chapter by chapter or in batches, with a cost estimate; a glossary built from the first chapters
   (names and terms, approved by the reader); translate ahead while reading (next 1 to 3 chapters, set in Settings).
@@ -418,6 +418,13 @@ Installed on the phone as a web app and works offline once loaded. Your books, n
   not trusted), or "Use my selection" takes Chinese selected by hand, for free. "Save the fix" changes those words in
   this chapter's saved translation and adds a locked glossary entry (or updates the one with the same Chinese), so later
   chapters follow it. The guide now has 姥姥的 too.
+- **RIDI (2026-12-03, owner's ask):** `ridibooks.com` is on the list. From the build machine every page answered with a
+  Cloudflare bot check, and chapters open in RIDI's own reader, mostly after buying, so a read will usually fail. The
+  owner chose to keep it on the list anyway; a failed RIDI read says why and points to pasting the text
+  (`failedReadReason` in `src/import/web.ts`). Untested from the live server.
+- **The list of link sites is now `LINK_SITES` in `src/import/sites.ts` (2026-12-03, owner's ask):** name, address and
+  a short note on what works. `ALLOWED_SITES` is made from it, and "From a web link" shows it as tappable links, so a
+  site added there is allowed and shown at once (a test checks the two match).
 - **Fanqie:** declined as a link source. It publishes original novels, so the reason is not licensing: a link reader
   would copy the text in bulk, and the site's terms likely restrict that. Use paste or file import for chapters you read there.
 - **Highlights:** a highlight shows only in the language it was made in (original or English).

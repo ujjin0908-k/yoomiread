@@ -13,9 +13,10 @@ import { SHELVES, guessLanguage, moveToShelf, newId } from '../logic';
 import type { DraftChapter } from '../import/chapters';
 import { toPicture } from '../picture';
 import { lookUpNovel } from '../import/cover';
-import { extractChapter, extractChapterLinks, fetchPage, scriptOnlyReason } from '../import/web';
+import { extractChapter, extractChapterLinks, failedReadReason, fetchPage, scriptOnlyReason } from '../import/web';
 import { numbersFor } from '../import/range';
 import { webLink } from '../sources';
+import { LINK_SITES } from '../import/sites';
 import { sameNovel } from '../world/copyWorld';
 import type { Book, BookLanguage, Shelf } from '../types';
 
@@ -122,7 +123,7 @@ export function AddBook({ shelf = 'reading', onClose }: { shelf?: Shelf; onClose
       );
     } catch (e) {
       setStatus('');
-      setError(e instanceof Error ? e.message : 'Could not read that page.');
+      setError(failedReadReason(url) ?? (e instanceof Error ? e.message : 'Could not read that page.'));
     }
   }
 
@@ -276,6 +277,19 @@ export function AddBook({ shelf = 'reading', onClose }: { shelf?: Shelf; onClose
             Read this page
           </button>
         </form>
+        <div className="link-sites">
+          <p className="small"><strong>Sites YoomiRead can read</strong></p>
+          <ul className="small">
+            {LINK_SITES.map((site) => (
+              <li key={site.host}>
+                <a href={`https://${site.host}/`} target="_blank" rel="noopener noreferrer">
+                  {site.name}
+                </a>{' '}
+                <span className="muted">· {site.note}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
       </Sheet>
     );
   }
