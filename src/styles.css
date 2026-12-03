@@ -2759,3 +2759,21 @@ html[data-reader='night'] { background: #161614; }
 .kind-names label + label {
   margin-top: 10px;
 }
+
+/* "From a web link": the sites the link import can read. */
+.link-sites {
+  margin-top: 18px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line, rgba(0, 0, 0, 0.1));
+}
+.link-sites ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+}
+.link-sites a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

@@ -13,9 +13,12 @@ import { SHELVES, guessLanguage, moveToShelf, newId } from '../logic';
 import type { DraftChapter } from '../import/chapters';
 import { toPicture } from '../picture';
 import { lookUpNovel } from '../import/cover';
-import { extractChapter, extractChapterLinks, fetchPage, scriptOnlyReason } from '../import/web';
+import { extractChapter, extractChapterLinks, failedReadReason, fetchPage, lockedChapter, scriptOnlyReason } from '../import/web';
 import { numbersFor } from '../import/range';
 import { webLink } from '../sources';
+import { LINK_SITES } from '../import/sites';
+
+const LOCKED = 'That chapter is locked on the site (it needs a login or buying), so there is no story text to read.';
 import { sameNovel } from '../world/copyWorld';
 import type { Book, BookLanguage, Shelf } from '../types';
 
@@ -105,6 +108,7 @@ export function AddBook({ shelf = 'reading', onClose }: { shelf?: Shelf; onClose
         );
         return;
       }
+      if (!chapter.text && lockedChapter(page.html)) throw new Error(LOCKED);
       if (!chapter.text) throw new Error(scriptOnlyReason(page.url) ?? 'No story text was found on that page.');
       // A chapter of a novel with a contents page: the book takes the novel's title, cover and link, not the chapter's.
       const novel = await lookUpNovel(page.html, page.url);
@@ -122,7 +126,8 @@ export function AddBook({ shelf = 'reading', onClose }: { shelf?: Shelf; onClose
       );
     } catch (e) {
       setStatus('');
-      setError(e instanceof Error ? e.message : 'Could not read that page.');
+      const message = e instanceof Error ? e.message : 'Could not read that page.';
+      setError(message === LOCKED ? message : (failedReadReason(url) ?? message));
     }
   }
 
@@ -276,6 +281,19 @@ export function AddBook({ shelf = 'reading', onClose }: { shelf?: Shelf; onClose
             Read this page
           </button>
         </form>
+        <div className="link-sites">
+          <p className="small"><strong>Sites YoomiRead can read</strong></p>
+          <ul className="small">
+            {LINK_SITES.map((site) => (
+              <li key={site.host}>
+                <a href={`https://${site.host}/`} target="_blank" rel="noopener noreferrer">
+                  {site.name}
+                </a>{' '}
+                <span className="muted">· {site.note}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
       </Sheet>
     );
   }

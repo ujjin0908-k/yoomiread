@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { chapterNumber, extractChapter, extractChapterLinks, findContentsChapter, findContentsLink, looksLikeContents } from './web';
-import { checkWebUrl } from '../../netlify/edge-functions/fetch-page';
+import { chapterNumber, extractChapter, extractChapterLinks, findContentsChapter, findContentsLink, lockedChapter, looksLikeContents } from './web';
+import { ALLOWED_SITES, checkWebUrl } from '../../netlify/edge-functions/fetch-page';
+import { LINK_SITES } from './sites';
 
 describe('reading a web page', () => {
   it('keeps the story paragraphs and drops menus and scripts', () => {
@@ -34,6 +35,11 @@ describe('the page fetcher only reads allowed sites', () => {
   it('allows listed sites and their subdomains', () => {
     expect(checkWebUrl('https://page.kakao.com/content/1/viewer/2')).toBeInstanceOf(URL);
     expect(checkWebUrl('https://m.series.naver.com/novel/detail.series?productNo=1')).toBeInstanceOf(URL);
+    expect(checkWebUrl('https://ridibooks.com/books/1234567')).toBeInstanceOf(URL);
+  });
+  it('allows exactly the sites shown in the link sheet', () => {
+    expect(ALLOWED_SITES).toEqual(LINK_SITES.map((s) => s.host));
+    for (const site of LINK_SITES) expect(checkWebUrl(`https://${site.host}/`)).toBeInstanceOf(URL);
   });
   it('refuses everything else', () => {
     expect(checkWebUrl('https://example.com/')).toMatch(/not on the list/);
@@ -133,5 +139,52 @@ describe('the sites the page reader may read', () => {
   });
   it.each(['https://wuxiaworld.com.evil.test/', 'https://notwtr-lab.com/', 'https://chrysanthemumgarden.org.evil.test/x'])('refuses the look-alike %s', (u) => {
     expect(checkWebUrl(u)).toMatch(/not on the list/);
+  });
+});
+
+describe('a WordPress reading theme (like blume-verse.com)', () => {
+  const summary = '<div class="single-info"><h2>Some Novel</h2><div class="desc"><p>The summary of the whole novel, printed under every chapter.</p><p>It goes on for a while, longer than a line or two.</p><p>And ends here.</p></div></div>';
+  const chapterPage = (box: string) => `<html><head><title>Some Novel 1 – Site</title></head><body>
+    <div class="post"><h1>Some Novel 1</h1><div class="epcontent entry-content" itemprop="text">${box}</div>${summary}</div></body></html>`;
+
+  it('takes only the story box, not the summary under it', () => {
+    const story = [1, 2, 3, 4].map((n) => `<p>Paragraph ${n} of the story, long enough to count as real story text here.</p>`).join('');
+    const got = extractChapter(chapterPage(story));
+    expect(got.text).toContain('Paragraph 4 of the story');
+    expect(got.text).not.toContain('summary');
+  });
+
+  it('does not take a chapter page for a contents page because of its genre tags or a list of other novels', () => {
+    const tags = ['AgeGap', 'Fantasy', 'Harem', 'Comedy', 'Drama', 'FirstLove'].map((g) => `<a href="/genre/${g.toLowerCase()}/" rel="tag">${g}</a>`).join(' ');
+    const html = chapterPage(`<p>An open chapter.</p>`).replace('<h2>Some Novel</h2>', `<h2>Some Novel</h2><div class="genxed">${tags}</div>`);
+    const novels = ['a', 'b', 'c', 'd', 'e', 'f'].map((n) => `<a href="/series/novel-${n}/">Novel ${n.toUpperCase()}</a>`).join(' ');
+    const sidebar = html.replace('</body>', `<div class="popular">${novels}</div></body>`);
+    expect(extractChapterLinks(html, 'https://blume-verse.com/some-novel-1/')).toEqual([]);
+    expect(extractChapterLinks(sidebar, 'https://blume-verse.com/some-novel-1/')).toEqual([]);
+  });
+
+  it('sees a locked chapter as locked, with no text', () => {
+    const html = chapterPage('<div class="mycred-sell-this-wrapper"><h3>Premium Content</h3> Login to buy access to this content.</div>');
+    expect(lockedChapter(html)).toBe(true);
+    expect(extractChapter(html).text).toBe('');
+    expect(lockedChapter(chapterPage('<p>An open chapter.</p>'))).toBe(false);
+  });
+
+  it('lists chapters oldest first, marks locked ones, and leaves out buttons, dates and other novels', () => {
+    const item = (n: number, locked: boolean) =>
+      `<li><a href="/some-novel-${n}/"><div class="epl-num">Ch. ${n}</div><div class="epl-title">${locked ? '<img src="/lock.png" alt="Locked" />' : ''}Some Novel ${n}</div><div class="epl-date">November ${n}, 2026</div></a></li>`;
+    const html = `<html><body><h1>Some Novel</h1>
+      <div class="lastend"><a href="/some-novel-1/"><span>First Chapter</span> Chapter 1</a><a href="/some-novel-6/"><span>New Chapter</span> Chapter 6</a></div>
+      <ul>${[6, 5, 4, 3, 2, 1].map((n) => item(n, n > 4)).join('')}</ul>
+      <div class="recommended"><a href="/series/other-novel/">Other Novel Ch. 31</a></div></body></html>`;
+    const links = extractChapterLinks(html, 'https://blume-verse.com/series/some-novel/');
+    expect(links.map((l) => l.title)).toEqual([
+      'Ch. 1 Some Novel 1',
+      'Ch. 2 Some Novel 2',
+      'Ch. 3 Some Novel 3',
+      'Ch. 4 Some Novel 4',
+      'Ch. 5 (Locked) Some Novel 5',
+      'Ch. 6 (Locked) Some Novel 6',
+    ]);
   });
 });

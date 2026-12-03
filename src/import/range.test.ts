@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { guessNumbers, inRange, placeNumbers, rangeLabel } from './range';
-import { scriptOnlyReason } from './web';
+import { failedReadReason, scriptOnlyReason } from './web';
 
 describe('guessNumbers', () => {
   it('reads numbers from titles and counts on for titles without one', () => {
@@ -41,4 +41,16 @@ describe('scriptOnlyReason', () => {
     expect(scriptOnlyReason('https://wtr-lab.com/en/novel/10931/the-fool-of-the-gods/chapter-520')).toMatch(/From a file/);
   });
   it('says nothing for other sites', () => expect(scriptOnlyReason('https://futiledevices.blog/x')).toBeUndefined());
+});
+
+describe('failedReadReason', () => {
+  it('explains a failed RIDI read and points to pasting', () => {
+    expect(failedReadReason('https://ridibooks.com/books/1234567')).toMatch(/Paste a chapter/);
+    expect(failedReadReason('https://view.ridibooks.com/books/1234567')).toMatch(/RIDI/);
+  });
+  it('says nothing for other sites', () => {
+    expect(failedReadReason('https://futiledevices.blog/x')).toBeUndefined();
+    expect(failedReadReason('https://ridibooks.com.evil.test/')).toBeUndefined();
+  });
+  it('lets RIDI links be tried first', () => expect(scriptOnlyReason('https://ridibooks.com/books/1')).toBeUndefined());
 });

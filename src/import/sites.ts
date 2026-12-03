@@ -1,0 +1,23 @@
+/**
+ * The sites the link import can read, as shown in "From a web link". The page reader's allow list
+ * (`ALLOWED_SITES` in netlify/edge-functions/fetch-page.ts) is made from this, so the two never differ.
+ * Each site was added when the owner asked for it by name, for private reading only.
+ */
+export interface LinkSite {
+  name: string;
+  /** The site's address without https:// or www. Its subdomains are allowed too. */
+  host: string;
+  /** What the link import gets from it, in a few words. */
+  note: string;
+}
+
+export const LINK_SITES: LinkSite[] = [
+  { name: 'Kakao Page', host: 'page.kakao.com', note: 'Usually needs a login, so chapters may not come through' },
+  { name: 'Naver Series', host: 'series.naver.com', note: 'Untested on a phone' },
+  { name: 'Futile Devices', host: 'futiledevices.blog', note: 'Chapters and contents pages' },
+  { name: 'Chrysanthemum Garden', host: 'chrysanthemumgarden.org', note: 'Chapters and contents pages' },
+  { name: 'Wuxiaworld', host: 'wuxiaworld.com', note: 'Single chapters, free ones only' },
+  { name: 'WTR-LAB', host: 'wtr-lab.com', note: 'Cannot be read from a link; save an ePub and use From a file' },
+  { name: 'BlumeVerse', host: 'blume-verse.com', note: 'Chapters and contents pages; locked chapters cannot be read' },
+  { name: 'RIDI', host: 'ridibooks.com', note: 'Usually blocked by a bot check; paste the text if it fails' },
+];

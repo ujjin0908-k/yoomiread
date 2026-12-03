@@ -33,7 +33,7 @@ Installed on the phone as a web app and works offline once loaded. Your books, n
 
 - Library with shelves, reading progress, ratings and reviews.
 - Import: PDF, ePub, pasted text, and a web link (Kakao Page, Naver Series, futiledevices.blog, chrysanthemumgarden.org,
-  wuxiaworld.com and wtr-lab.com, see below).
+  wuxiaworld.com, wtr-lab.com, blume-verse.com and ridibooks.com, see below; the list is `src/import/sites.ts`).
 - Reader: Chinese or English view, font and paper themes, highlights in colours and folders, comments.
 - Translation: chapter by chapter or in batches, with a cost estimate; a glossary built from the first chapters
   (names and terms, approved by the reader); translate ahead while reading (next 1 to 3 chapters, set in Settings).
@@ -418,6 +418,23 @@ Installed on the phone as a web app and works offline once loaded. Your books, n
   not trusted), or "Use my selection" takes Chinese selected by hand, for free. "Save the fix" changes those words in
   this chapter's saved translation and adds a locked glossary entry (or updates the one with the same Chinese), so later
   chapters follow it. The guide now has 姥姥的 too.
+- **RIDI (2026-12-03, owner's ask):** `ridibooks.com` is on the list. From the build machine every page answered with a
+  Cloudflare bot check, and chapters open in RIDI's own reader, mostly after buying, so a read will usually fail. The
+  owner chose to keep it on the list anyway; a failed RIDI read says why and points to pasting the text
+  (`failedReadReason` in `src/import/web.ts`). Untested from the live server.
+- **The list of link sites is now `LINK_SITES` in `src/import/sites.ts` (2026-12-03, owner's ask):** name, address and
+  a short note on what works. `ALLOWED_SITES` is made from it, and "From a web link" shows it as tappable links, so a
+  site added there is allowed and shown at once (a test checks the two match).
+- **BlumeVerse (2026-12-03, owner's ask, for the owner only):** `blume-verse.com` is on the list. Like every link site it
+  is left out of the launch build (`features.links`; the server's reader answers 404 there). What works, checked on
+  saved copies of its pages: contents pages (`/series/<name>/`, 80 chapters on the first novel, oldest first), free
+  chapters, and single chapter links. Paid chapters are marked "(Locked)" in the list and not ticked for you; a locked
+  chapter says so instead of "no story text" (`lockedChapter`). Its covers cannot be copied (the site does not allow it).
+  Reader changes that came with it, for every site: a WordPress story box (`itemprop="text"`, `.entry-content`) wins over
+  the biggest block, so a summary under the chapter is left out; when one address is linked twice the later place counts
+  ("First Chapter" / "New Chapter" buttons above the list); a link of another address shape among chapter links is
+  dropped (a recommended novel); genre and tag links and `/series/…` links are never taken for chapters; dates inside a
+  chapter link are dropped and blocks inside it are spaced.
 - **Fanqie:** declined as a link source. It publishes original novels, so the reason is not licensing: a link reader
   would copy the text in bulk, and the site's terms likely restrict that. Use paste or file import for chapters you read there.
 - **Highlights:** a highlight shows only in the language it was made in (original or English).

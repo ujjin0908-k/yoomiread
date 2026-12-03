@@ -4,7 +4,7 @@ import { db } from '../db';
 import { guessLanguage, newId, nextChapterNumber } from '../logic';
 import { toPicture } from '../picture';
 import { fetchCover } from '../import/cover';
-import { chapterNumber, extractChapter, extractChapterLinks, fetchPage, findContentsChapter, findContentsLink, scriptOnlyReason, type ChapterLink } from '../import/web';
+import { chapterNumber, extractChapter, extractChapterLinks, failedReadReason, fetchPage, lockedChapter, findContentsChapter, findContentsLink, scriptOnlyReason, type ChapterLink } from '../import/web';
 import { guessNumbers, inRange } from '../import/range';
 import { webLink } from '../sources';
 import type { Book, Chapter } from '../types';
@@ -33,10 +33,11 @@ async function readChapter(url: string, signal: AbortSignal): Promise<string> {
     try {
       const page = await fetchPage(url);
       const { text } = extractChapter(page.html);
+      if (!text && lockedChapter(page.html)) throw new Error('locked on the site');
       if (!text) throw new Error('No story text was found.');
       return text;
     } catch (e) {
-      if (attempt >= 1 || signal.aborted) throw e;
+      if (attempt >= 1 || signal.aborted || (e instanceof Error && e.message === 'locked on the site')) throw e;
       await wait(1500, signal);
     }
   }
@@ -79,6 +80,8 @@ export function ChapterLinks({
 
   // What is in the book already, by address and by title (a chapter pasted earlier has no address).
   const have = (l: ChapterLink) => chapters.some((c) => c.url === l.url || same(c.title, l.title));
+  // Chapters the site marks as locked (they must be bought there) are not ticked for you: they would only fail.
+  const toTick = (l: ChapterLink) => !have(l) && !/\(Locked\)/.test(l.title);
 
   async function find(raw: string) {
     setError('');
@@ -103,13 +106,13 @@ export function ChapterLinks({
       contents.current = { html: page.html, url: page.url };
       setLink(page.url);
       setFound(links);
-      setPicked(new Set(links.filter((l) => !have(l)).slice(0, DEFAULT_BATCH).map((l) => l.url)));
+      setPicked(new Set(links.filter(toTick).slice(0, DEFAULT_BATCH).map((l) => l.url)));
       // The contents page itself may have been saved as a "chapter" by an earlier import.
       const rows = await Promise.all(chapters.map(async (c) => ({ id: c.id, url: c.url, title: c.title, text: (await db.texts.get(c.id))?.text ?? '' })));
       const id = findContentsChapter(rows, links, extractChapter(page.html));
       setStray(chapters.find((c) => c.id === id));
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not read that page.');
+      setError(failedReadReason(url) ?? (e instanceof Error ? e.message : 'Could not read that page.'));
     } finally {
       setStatus('');
     }
@@ -250,11 +253,11 @@ export function ChapterLinks({
               type="button"
               className="filter-chip"
               disabled={running}
-              onClick={() => setPicked(new Set(list.filter((l) => !have(l)).slice(0, DEFAULT_BATCH).map((l) => l.url)))}
+              onClick={() => setPicked(new Set(list.filter(toTick).slice(0, DEFAULT_BATCH).map((l) => l.url)))}
             >
               Next {DEFAULT_BATCH}
             </button>
-            <button type="button" className="filter-chip" disabled={running} onClick={() => setPicked(new Set(list.filter((l) => !have(l)).map((l) => l.url)))}>
+            <button type="button" className="filter-chip" disabled={running} onClick={() => setPicked(new Set(list.filter(toTick).map((l) => l.url)))}>
               All
             </button>
             <button type="button" className="filter-chip" disabled={running} onClick={() => setPicked(new Set())}>

@@ -1,6 +1,8 @@
+import { LINK_SITES } from '../../src/import/sites';
+
 // Fetches one web page for the app, so the phone can import a chapter from a link.
 // Only the sites listed here are reachable, and only over http or https on the normal ports.
-// Add a site to ALLOWED_SITES before the app can import from it.
+// Add a site to LINK_SITES (src/import/sites.ts) before the app can import from it; the sheet lists it too.
 // Fan-translation and reading sites, each added when the owner asked for it by name, for private reading only
 // (rule changed on 2026-11-11): chapters are kept on the owner's phone and nothing is shared onwards.
 // What the page reader can get from each:
@@ -8,7 +10,10 @@
 //  - wuxiaworld.com: single chapters work; its list of chapters is loaded by scripts, so no batch list. Only what the
 //    site shows without logging in is fetched.
 //  - wtr-lab.com: the chapter text is loaded by scripts after the page opens, so the page reader finds none.
-export const ALLOWED_SITES = ['page.kakao.com', 'series.naver.com', 'futiledevices.blog', 'chrysanthemumgarden.org', 'wuxiaworld.com', 'wtr-lab.com'];
+//  - ridibooks.com (RIDI, added 2026-12-03): every page answered with a Cloudflare bot check from the test machine, and
+//    chapters open in RIDI's own reader, mostly after buying. Kept on the list in case a read gets through; when it
+//    fails the app says why (`failedReadReason` in src/import/web.ts).
+export const ALLOWED_SITES = LINK_SITES.map((site) => site.host);
 
 const MAX_BYTES = 3_000_000;
 const MAX_REDIRECTS = 3;
