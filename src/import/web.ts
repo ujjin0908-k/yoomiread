@@ -22,12 +22,17 @@ export function extractChapter(html: string): DraftChapter {
   const title =
     heading && (!pageTitle || pageTitle.toLowerCase().includes(heading.toLowerCase()) || !CHAPTER_WORD.test(pageTitle)) ? heading : pageTitle || heading || 'Chapter';
 
-  // The story is usually the block with the most paragraph text.
-  const candidates = [...doc.querySelectorAll('article, main, section, div')];
+  // The story is usually the block with the most paragraph text. A WordPress page marks its post text as the story box
+  // (itemprop="text" or "entry-content"): when that box holds the story it wins, so the series summary printed under
+  // a chapter (blume-verse.com) is not added to it. A chapter locked behind a paywall has no story at all.
+  const paraLength = (el: Element) => [...el.querySelectorAll('p')].reduce((n, p) => n + (p.textContent?.trim().length ?? 0), 0);
+  if (isLocked(doc)) return { title, text: '' };
+  const box = [...doc.querySelectorAll('[itemprop="text"], .entry-content')].sort((a, b) => paraLength(b) - paraLength(a))[0];
+  const candidates = box && paraLength(box) >= 200 ? [box] : [...doc.querySelectorAll('article, main, section, div')];
   let best: Element = doc.body;
   let bestLength = 0;
   for (const el of candidates) {
-    const length = [...el.querySelectorAll('p')].reduce((n, p) => n + (p.textContent?.trim().length ?? 0), 0);
+    const length = paraLength(el);
     if (length > bestLength) {
       best = el;
       bestLength = length;
@@ -45,6 +50,18 @@ export function extractChapter(html: string): DraftChapter {
   while (paragraphs.length && /^[\w ]{1,20}:$/.test(paragraphs[paragraphs.length - 1])) paragraphs.pop();
   const text = paragraphs.join('\n\n');
   return { title, text };
+}
+
+/** A chapter the site only shows after logging in or buying: its story box holds a "buy this" notice instead. */
+function isLocked(doc: Document): boolean {
+  const box = doc.querySelector('[itemprop="text"], .entry-content');
+  if (!box || box.querySelector('p')) return false;
+  return !!box.querySelector('.mycred-sell-this-wrapper') || /premium content|buy access|log ?in to (read|buy)/i.test(box.textContent ?? '');
+}
+
+/** True when a chapter page is locked on the site (needs a login or buying), so it has no story text to read. */
+export function lockedChapter(html: string): boolean {
+  return isLocked(new DOMParser().parseFromString(html, 'text/html'));
 }
 
 /** One chapter listed on a contents page. */
@@ -106,10 +123,17 @@ export function extractChapterLinks(html: string, pageUrl: string): ChapterLink[
     if (url.hostname !== base.hostname || (url.protocol !== 'https:' && url.protocol !== 'http:')) continue;
     // Share buttons and reply links point back at the same page with a tag on the end.
     if (url.searchParams.has('share') || url.searchParams.has('replytocom')) continue;
+    // Genre and tag links ("AgeGap", "Fantasy") are not chapters, though there can be many of them on one page.
+    if (a.matches('[rel~="tag"]') || /^\/(genres?|tags?|categor(y|ies)|author)\//i.test(url.pathname)) continue;
     url.hash = '';
     // A small badge inside the link ("Chinese" on a chapter that is not translated yet) is kept as a note.
     const label = a.cloneNode(true) as HTMLElement;
     label.querySelectorAll('small, sup').forEach((badge) => badge.replaceWith(` (${badge.textContent?.trim() ?? ''}) `));
+    // A lock picture marks a chapter that must be bought (blume-verse.com); the date next to a title is not part of it.
+    label.querySelectorAll('img[alt="Locked" i]').forEach((img) => img.replaceWith(' (Locked) '));
+    label.querySelectorAll('[class*="date"]').forEach((date) => date.remove());
+    // Blocks inside a link ("Ch. 5" and "Title" in two boxes) are words apart even with no space between them.
+    label.querySelectorAll('div, p, br').forEach((block) => block.after(' '));
     const title = (label.textContent ?? '').replace(/\s+/g, ' ').replace(/\(\s*\)/g, '').trim();
     if (!title || url.href === base.href) continue;
     raw.push({ title, url: url.href });
@@ -119,14 +143,24 @@ export function extractChapterLinks(html: string, pageUrl: string): ChapterLink[
     return list.filter((l) => !seen.has(l.url) && !!seen.add(l.url));
   };
 
+  // "First Chapter" and "New Chapter" buttons above a list point at chapters listed again below: the list's place wins,
+  // or the newest chapter would land second in a list read oldest first.
+  const lastOfEach = (list: ChapterLink[]) => firstOfEach([...list].reverse()).reverse();
   const all = firstOfEach(raw);
-  let links = firstOfEach(raw.filter((l) => CHAPTER_WORD.test(l.title)));
+  let links = lastOfEach(raw.filter((l) => CHAPTER_WORD.test(l.title)));
+  // A link to another novel ("Recommended: Some Novel Ch. 31") has another kind of address than the chapters around it.
+  const shapes = new Map<string, number>();
+  for (const l of links) shapes.set(addressShape(l.url), (shapes.get(addressShape(l.url)) ?? 0) + 1);
+  const [common, count] = [...shapes.entries()].sort((a, b) => b[1] - a[1])[0] ?? ['', 0];
+  if (links.length >= 5 && count >= links.length * 0.8) links = links.filter((l) => addressShape(l.url) === common);
   if (links.length < 5) {
     // Titles that do not say "chapter": the biggest group of posts that share one kind of address.
     const groups = new Map<string, ChapterLink[]>();
     for (const l of all) {
       const shape = addressShape(l.url);
       if (shape.split('/').filter(Boolean).length < 1) continue;
+      // "/series/some-novel/" links are other novels (a sidebar of recommendations), not this novel's chapters.
+      if (/^(series|novels?|books?|manga|stor(y|ies))$/i.test(shape)) continue;
       groups.set(shape, [...(groups.get(shape) ?? []), l]);
     }
     const biggest = [...groups.values()].sort((a, b) => b.length - a.length)[0];
