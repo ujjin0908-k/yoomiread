@@ -7,6 +7,7 @@ import { fetchCover } from '../import/cover';
 import { chapterNumber, extractChapter, extractChapterLinks, failedReadReason, fetchPage, lockedChapter, findContentsChapter, findContentsLink, scriptOnlyReason, type ChapterLink } from '../import/web';
 import { guessNumbers, inRange } from '../import/range';
 import { webLink } from '../sources';
+import { LinkGuide, LinkSites } from './LinkGuide';
 import type { Book, Chapter } from '../types';
 
 /** Chapters are fetched one at a time with this pause between them, so the site is not hammered. */
@@ -220,10 +221,8 @@ export function ChapterLinks({
             void find(link);
           }}
         >
-          <p className="muted small">
-            Paste the link to the novel's contents page, the one that lists all its chapters. They are read one after another and saved on
-            this phone.
-          </p>
+          <p className="muted small">Chapters are read one after another and saved on this phone.</p>
+          <LinkGuide />
           <label>
             Contents page link
             <input inputMode="url" autoCapitalize="off" autoCorrect="off" required value={link} onChange={(e) => setLink(e.target.value)} />
@@ -233,6 +232,7 @@ export function ChapterLinks({
           <button className="btn primary" type="submit" disabled={!link.trim() || !!status}>
             Find chapters
           </button>
+          <LinkSites />
         </form>
       ) : (
         <div className="form">

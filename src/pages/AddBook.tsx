@@ -16,7 +16,7 @@ import { lookUpNovel } from '../import/cover';
 import { extractChapter, extractChapterLinks, failedReadReason, fetchPage, lockedChapter, scriptOnlyReason } from '../import/web';
 import { numbersFor } from '../import/range';
 import { webLink } from '../sources';
-import { LINK_SITES } from '../import/sites';
+import { LinkGuide, LinkSites } from './LinkGuide';
 
 const LOCKED = 'That chapter is locked on the site (it needs a login or buying), so there is no story text to read.';
 import { sameNovel } from '../world/copyWorld';
@@ -270,7 +270,7 @@ export function AddBook({ shelf = 'reading', onClose }: { shelf?: Shelf; onClose
             void fromLink(link);
           }}
         >
-          <p className="muted small">Paste the link to one chapter, or to a novel's contents page to add many chapters at once. The page is read through YoomiRead's own server, and only the sites it allows.</p>
+          <LinkGuide />
           <label>
             Chapter link
             <input inputMode="url" autoCapitalize="off" autoCorrect="off" required value={link} onChange={(e) => setLink(e.target.value)} />
@@ -281,19 +281,7 @@ export function AddBook({ shelf = 'reading', onClose }: { shelf?: Shelf; onClose
             Read this page
           </button>
         </form>
-        <div className="link-sites">
-          <p className="small"><strong>Sites YoomiRead can read</strong></p>
-          <ul className="small">
-            {LINK_SITES.map((site) => (
-              <li key={site.host}>
-                <a href={`https://${site.host}/`} target="_blank" rel="noopener noreferrer">
-                  {site.name}
-                </a>{' '}
-                <span className="muted">· {site.note}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
+        <LinkSites />
       </Sheet>
     );
   }
