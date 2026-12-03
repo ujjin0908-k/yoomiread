@@ -435,6 +435,9 @@ Installed on the phone as a web app and works offline once loaded. Your books, n
   ("First Chapter" / "New Chapter" buttons above the list); a link of another address shape among chapter links is
   dropped (a recommended novel); genre and tag links and `/series/…` links are never taken for chapters; dates inside a
   chapter link are dropped and blocks inside it are spaced.
+- **Web link guide (2026-12-03, owner's ask):** both link screens ("From a web link" and "Many from a link") open with a
+  short Do / Don't box (`src/pages/LinkGuide.tsx`, `LinkGuide`) every time, and end with the list of sites (`LinkSites`).
+  A test keeps it small (at most 5 lines of each, 80 characters a line).
 - **Fanqie:** declined as a link source. It publishes original novels, so the reason is not licensing: a link reader
   would copy the text in bulk, and the site's terms likely restrict that. Use paste or file import for chapters you read there.
 - **Highlights:** a highlight shows only in the language it was made in (original or English).

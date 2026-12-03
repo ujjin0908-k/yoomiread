@@ -2777,3 +2777,36 @@ html[data-reader='night'] { background: #161614; }
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+
+/* The do / don't guide on the web link screens. */
+.link-guide {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 10px 12px;
+  display: grid;
+  gap: 8px;
+}
+.link-guide ul {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 3px;
+}
+.link-guide li {
+  display: grid;
+  grid-template-columns: 16px 1fr;
+  gap: 6px;
+  align-items: start;
+  line-height: 1.35;
+}
+.link-guide li svg {
+  margin-top: 2px;
+}
+.link-guide .do svg {
+  color: #2e8b57;
+}
+.link-guide .dont svg {
+  color: #c0392b;
+}
