@@ -13,6 +13,8 @@ import type { Book, Chapter } from '../types';
 /** Chapters are fetched one at a time with this pause between them, so the site is not hammered. */
 const PAUSE_MS = 700;
 const DEFAULT_BATCH = 20;
+/** Failures in a row before a batch stops. */
+const STOP_AFTER = 3;
 
 function wait(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((done) => {
@@ -28,6 +30,23 @@ function wait(ms: number, signal: AbortSignal): Promise<void> {
   });
 }
 
+/** Waits until the app is on screen again (it is straight away when it already is). */
+function whenVisible(signal: AbortSignal): Promise<void> {
+  if (typeof document === 'undefined' || document.visibilityState !== 'hidden') return Promise.resolve();
+  return new Promise((resolve) => {
+    const done = () => {
+      document.removeEventListener('visibilitychange', check);
+      signal.removeEventListener('abort', done);
+      resolve();
+    };
+    const check = () => {
+      if (document.visibilityState !== 'hidden') done();
+    };
+    document.addEventListener('visibilitychange', check);
+    signal.addEventListener('abort', done, { once: true });
+  });
+}
+
 /** Reads one chapter's text. Tries a second time after a short wait when the site hiccups. */
 async function readChapter(url: string, signal: AbortSignal): Promise<string> {
   for (let attempt = 0; ; attempt++) {
@@ -39,6 +58,8 @@ async function readChapter(url: string, signal: AbortSignal): Promise<string> {
       return text;
     } catch (e) {
       if (attempt >= 1 || signal.aborted || (e instanceof Error && e.message === 'locked on the site')) throw e;
+      // A phone that put the app in the background drops its connections: try again once the app is back on screen.
+      await whenVisible(signal);
       await wait(1500, signal);
     }
   }
@@ -140,6 +161,10 @@ export function ChapterLinks({
     const awake = await navigator.wakeLock?.request('screen').catch(() => undefined);
     let added = 0;
     const failed: string[] = [];
+    // Several failures in a row mean the connection is gone, not that those chapters are bad: stop instead of failing
+    // every chapter left, so the reader can try again in one tap.
+    let inARow = 0;
+    let gaveUp = false;
     let lastText = '';
     try {
       if (stray && removeStray) {
@@ -173,9 +198,14 @@ export function ChapterLinks({
             next.delete(l.url);
             return next;
           });
+          inARow = 0;
         } catch (e) {
           if (controller.signal.aborted) break;
           failed.push(`${l.title} (${e instanceof Error ? e.message : 'failed'})`);
+          if (++inARow >= STOP_AFTER) {
+            gaveUp = true;
+            break;
+          }
         }
         if (i < todo.length - 1) await wait(PAUSE_MS, controller.signal);
       }
@@ -194,7 +224,11 @@ export function ChapterLinks({
       await awake?.release().catch(() => {});
       const parts = [`Added ${added} ${added === 1 ? 'chapter' : 'chapters'}.`];
       if (controller.signal.aborted) parts.push('Stopped.');
-      if (failed.length) parts.push(`Not read: ${failed.join('; ')}. They are still ticked, so tap Add again to try them.`);
+      if (gaveUp) {
+        parts.push(
+          `Stopped after ${STOP_AFTER} chapters in a row could not be read (${failed[failed.length - 1]?.replace(/^.*\((.*)\)$/, '$1').replace(/\.$/, '').toLowerCase() ?? 'failed'}). This is usually the connection, or the app going to the background. Keep YoomiRead open on the screen and tap Add to carry on: the chapters not read yet are still ticked.`,
+        );
+      } else if (failed.length) parts.push(`Not read: ${failed.join('; ')}. They are still ticked, so tap Add again to try them.`);
       setSummary(parts.join(' '));
       setStatus('');
       setRunning(false);

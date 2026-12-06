@@ -448,6 +448,12 @@ Installed on the phone as a web app and works offline once loaded. Your books, n
   - a link that wraps another work's named cover is a card, not a chapter (a lock badge does not count);
   - in a contents list only the box holding three quarters of the chapter links counts; `meta` parts of a link
     ("4 months ago • 2,118 words") are dropped.
+- **Batch reads that lose the connection (2026-12-06, owner's report):** on the phone, chapters 83 to 108 of a Velicres
+  novel all failed with "Could not read that page." The live server read them fine from the build machine (30 in a row,
+  no failures), so the phone's connection most likely dropped (Velicres pages are about 600 KB; going to the background
+  also drops it). Now: `fetchPage` says what happened (`NO_CONNECTION`, `DROPPED`, or the server's status), the retry
+  waits until the app is on screen again, and a batch stops after 3 failures in a row (`STOP_AFTER`) with a clear
+  message instead of failing every chapter left.
 - **Fanqie:** declined as a link source. It publishes original novels, so the reason is not licensing: a link reader
   would copy the text in bulk, and the site's terms likely restrict that. Use paste or file import for chapters you read there.
 - **Highlights:** a highlight shows only in the language it was made in (original or English).
