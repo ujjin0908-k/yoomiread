@@ -188,3 +188,33 @@ describe('a WordPress reading theme (like blume-verse.com)', () => {
     ]);
   });
 });
+
+describe('a reading site with an index and update cards (like velicresrealm.com)', () => {
+  it('keeps the story box, splits paragraphs written with line breaks, and leaves out the donation card', () => {
+    const html = `<html><head><title>Chapter 1 – Site</title></head><body><div class="post">
+      <h1>Chapter 1</h1>
+      <div class="kv-chapter-content"><p>First line of the story, long enough to count as story text here.<br /><br />Second line of the story, also long enough to count.<br /><br />Third line, the end of this chapter, long enough too.</p><p>A last paragraph of the chapter with some more words in it to pass the size check easily.</p></div>
+      <div class="support-card"><p>Support the translator and unlock extra chapters!</p><p>25%: +3 · 50%: +3</p></div>
+      </div></body></html>`;
+    const got = extractChapter(html);
+    expect(got.text.split('\n\n')).toHaveLength(4);
+    expect(got.text).not.toContain('Support the translator');
+  });
+
+  it('lists only the index, without word counts, and not the cards for other novels', () => {
+    const entry = (n: number) =>
+      `<a class="kv-index-chapter" href="/chapter/some-novel-${n}/"><span class="kv-index-number">Ch${n}</span><span> - </span><span class="kv-index-title">Arc (${n})</span><span class="kv-index-meta">4 months ago • 2,000 words</span></a>`;
+    const card = (n: number) => `<a class="kv-novel-card" href="/chapter/other-${n}/"><img src="/c.jpg" alt="Another Novel Number ${n}" /><strong>Chapter ${n} Something</strong> Read chapter →</a>`;
+    const html = `<html><body><h1>Some Novel</h1><div class="entry-content"><p>${'A long summary of the novel. '.repeat(80)}</p></div>
+      <div class="kv-novel-index">${[1, 2, 3, 4, 5, 6].map(entry).join('')}</div>
+      <div class="latest">${[7, 8, 9, 10, 11, 12].map(card).join('')}</div></body></html>`;
+    const links = extractChapterLinks(html, 'https://velicresrealm.com/novel/some-novel/');
+    expect(links.map((l) => l.title)).toEqual(['Ch1 - Arc (1)', 'Ch2 - Arc (2)', 'Ch3 - Arc (3)', 'Ch4 - Arc (4)', 'Ch5 - Arc (5)', 'Ch6 - Arc (6)']);
+  });
+
+  it('does not take a chapter page for a contents page because of the update cards on it', () => {
+    const card = (n: number) => `<a class="kv-novel-card" href="/chapter/other-${n}/"><img src="/c.jpg" alt="Another Novel Number ${n}" /><strong>Chapter ${n} Something</strong></a>`;
+    const html = `<html><body><div class="kv-chapter-content"><p>${'Story text. '.repeat(200)}</p></div><div>${[1, 2, 3, 4, 5, 6, 7].map(card).join('')}</div></body></html>`;
+    expect(extractChapterLinks(html, 'https://velicresrealm.com/chapter/some-novel-1/')).toEqual([]);
+  });
+});
