@@ -218,3 +218,37 @@ describe('a reading site with an index and update cards (like velicresrealm.com)
     expect(extractChapterLinks(html, 'https://velicresrealm.com/chapter/some-novel-1/')).toEqual([]);
   });
 });
+
+describe('a reading site with paid chapters and reactions (like rainylotus.com)', () => {
+  it('marks locked chapters in the list and drops "6d ago"', () => {
+    const row = (n: number) =>
+      `<div class="chapter-row"><a href="/novel/some-novel/chapter-${n}" data-ac-locked="${n > 4 ? 1 : 0}"><span>Chapter ${n}</span><div><svg data-ac-access-icon="${n > 4 ? 'lock' : 'open'}"></svg><span>6d ago</span></div></a></div>`;
+    const html = `<html><body><h1>Some Novel</h1><div class="list">${[1, 2, 3, 4, 5, 6].map(row).join('')}</div></body></html>`;
+    expect(extractChapterLinks(html, 'https://rainylotus.com/novel/some-novel').map((l) => l.title)).toEqual([
+      'Chapter 1',
+      'Chapter 2',
+      'Chapter 3',
+      'Chapter 4',
+      'Chapter 5 (Locked)',
+      'Chapter 6 (Locked)',
+    ]);
+  });
+
+  it('keeps the story, not the heading repeated as its first line or the reactions box under it', () => {
+    const story = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => `<p>Story paragraph ${n}, with enough words in it to be the real text of the chapter.</p>`).join('');
+    const html = `<html><head><title>Some Novel — Chapter 1 | Site</title></head><body><div class="reader">
+      <div class="body"><h1>Chapter 1</h1><p>Chapter 1</p>${story}</div>
+      <div class="community"><p>What did you think of this chapter?</p><p>0 reactions</p></div></div>
+      <div class="popup"><p>This chapter is locked. Sign in to unlock it.</p></div></body></html>`;
+    const got = extractChapter(html);
+    expect(got.text.startsWith('Story paragraph 1')).toBe(true);
+    expect(got.text).not.toMatch(/reactions|What did you think/);
+    expect(lockedChapter(html)).toBe(false);
+  });
+
+  it('sees a page that only says the chapter is locked as locked', () => {
+    const html = `<html><body><h1>Chapter 89</h1><div class="popup"><p>Locked chapter</p><p>This chapter is locked. Sign in to unlock it.</p><p>Price 10</p></div></body></html>`;
+    expect(lockedChapter(html)).toBe(true);
+    expect(extractChapter(html).text).toBe('');
+  });
+});

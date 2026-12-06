@@ -33,7 +33,7 @@ Installed on the phone as a web app and works offline once loaded. Your books, n
 
 - Library with shelves, reading progress, ratings and reviews.
 - Import: PDF, ePub, pasted text, and a web link (Kakao Page, Naver Series, futiledevices.blog, chrysanthemumgarden.org,
-  wuxiaworld.com, wtr-lab.com, blume-verse.com, velicresrealm.com and ridibooks.com, see below; the list is `src/import/sites.ts`).
+  wuxiaworld.com, wtr-lab.com, blume-verse.com, velicresrealm.com, rainylotus.com and ridibooks.com, see below; the list is `src/import/sites.ts`).
 - Reader: Chinese or English view, font and paper themes, highlights in colours and folders, comments.
 - Translation: chapter by chapter or in batches, with a cost estimate; a glossary built from the first chapters
   (names and terms, approved by the reader); translate ahead while reading (next 1 to 3 chapters, set in Settings).
@@ -448,6 +448,14 @@ Installed on the phone as a web app and works offline once loaded. Your books, n
   - a link that wraps another work's named cover is a card, not a chapter (a lock badge does not count);
   - in a contents list only the box holding three quarters of the chapter links counts; `meta` parts of a link
     ("4 months ago • 2,118 words") are dropped.
+- **Rainy Lotus (2026-12-06, owner's ask, for the owner only):** `rainylotus.com` is on the list (not in the launch
+  build). Checked on saved copies: a novel page (`/novel/<name>`) lists every chapter (89 on *After Marrying the Disabled
+  General*, 71 of them locked: marked "(Locked)" and not ticked); free chapters read cleanly; a locked chapter says it is
+  locked; a single chapter link finds its novel page. Reader changes that came with it, for every site: a link the site
+  marks as locked (`data-…locked="1"` or a lock icon) gets "(Locked)"; "6d ago" / "3 hours ago" dropped from names;
+  blocks inside a link spaced on both sides; without a site story box, the biggest block narrows to the box holding 90%
+  of its text (drops a reactions box); a first line that repeats the heading is dropped; a page with lock words
+  ("This chapter is locked") and under 300 characters of story counts as locked (`LOCK_WORDS`).
 - **Batch reads that lose the connection (2026-12-06, owner's report):** on the phone, chapters 83 to 108 of a Velicres
   novel all failed with "Could not read that page." The live server read them fine from the build machine (30 in a row,
   no failures), so the phone's connection most likely dropped (Velicres pages are about 600 KB; going to the background
