@@ -67,6 +67,14 @@ export function extractChapter(html: string): DraftChapter {
       bestLength = length;
     }
   }
+  // The biggest block can hold the story and, below it, a reactions or comments box: go into the child that holds
+  // nearly all of the story text (rainylotus.com).
+  // Only boxes (div, section, article, main) count, never a single paragraph, and not inside a site's own story box.
+  for (; !box && bestLength; ) {
+    const inner = [...best.children].find((child) => /^(DIV|SECTION|ARTICLE|MAIN)$/.test(child.tagName) && paraLength(child) >= bestLength * 0.9);
+    if (!inner) break;
+    best = inner;
+  }
 
   // A breadcrumb can leave a "> " at the start of the first paragraph.
   // Some sites write a whole chapter as one paragraph with line breaks (<br>) between the real paragraphs.
@@ -79,9 +87,13 @@ export function extractChapter(html: string): DraftChapter {
     paragraphs = (best.textContent ?? '').split(/\n+/).map((l) => l.replace(/\s+/g, ' ').trim());
   }
   paragraphs = paragraphs.filter(Boolean);
+  // The chapter's heading printed again as its first line.
+  if (paragraphs.length > 1 && paragraphs[0].toLowerCase() === title.toLowerCase()) paragraphs.shift();
   // Blogs end a post with empty labels such as "By:" and "Posted in:". They are not part of the story.
   while (paragraphs.length && /^[\w ]{1,20}:$/.test(paragraphs[paragraphs.length - 1])) paragraphs.pop();
   const text = paragraphs.join('\n\n');
+  // A page that says the chapter is locked, with only a few lines (a price, a sign-in prompt), has no story to read.
+  if (text.length < 300 && LOCK_WORDS.test(doc.body?.textContent ?? '')) return { title, text: '' };
   return { title, text };
 }
 
@@ -92,9 +104,15 @@ function isLocked(doc: Document): boolean {
   return !!box.querySelector('.mycred-sell-this-wrapper') || /premium content|buy access|log ?in to (read|buy)/i.test(box.textContent ?? '');
 }
 
+/** Words a site shows on a chapter that must be bought or needs a login ("This chapter is locked. Sign in to unlock it"). */
+const LOCK_WORDS = /this chapter is locked|locked chapter|unlock (this|the) chapter|buy (this|the) chapter/i;
+
 /** True when a chapter page is locked on the site (needs a login or buying), so it has no story text to read. */
 export function lockedChapter(html: string): boolean {
-  return isLocked(new DOMParser().parseFromString(html, 'text/html'));
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  doc.querySelectorAll(NOISE).forEach((el) => el.remove());
+  // Open chapters can carry the same words in a hidden popup, so the words count only when there is no story.
+  return isLocked(doc) || (LOCK_WORDS.test(doc.body?.textContent ?? '') && !extractChapter(html).text);
 }
 
 /** One chapter listed on a contents page. */
@@ -168,9 +186,24 @@ export function extractChapterLinks(html: string, pageUrl: string): ChapterLink[
     // A lock picture marks a chapter that must be bought (blume-verse.com); the date next to a title is not part of it.
     label.querySelectorAll('img[alt="Locked" i]').forEach((img) => img.replaceWith(' (Locked) '));
     label.querySelectorAll('[class*="date"], [class*="meta"]').forEach((extra) => extra.remove());
+    // A link the site marks as locked (an attribute such as data-locked="1", or a lock icon inside it).
+    const lockedLink =
+      [...a.attributes].some((at) => /locked$/i.test(at.name) && /^(1|true)$/i.test(at.value)) ||
+      !!a.querySelector('[data-icon="lock" i], [class~="fa-lock"], [class*="icon-lock"]') ||
+      [...a.querySelectorAll('*')].some((el) => [...el.attributes].some((at) => /icon$/i.test(at.name) && /^lock$/i.test(at.value)));
     // Blocks inside a link ("Ch. 5" and "Title" in two boxes) are words apart even with no space between them.
-    label.querySelectorAll('div, p, br').forEach((block) => block.after(' '));
-    const title = (label.textContent ?? '').replace(/\s+/g, ' ').replace(/\(\s*\)/g, '').trim();
+    label.querySelectorAll('div, p, br').forEach((block) => {
+      block.before(' ');
+      block.after(' ');
+    });
+    let title = (label.textContent ?? '')
+      .replace(/\s+/g, ' ')
+      .replace(/\(\s*\)/g, '')
+      .trim()
+      // "6d ago", "3 hours ago" after a title is when it was posted, not part of it.
+      .replace(/\s*\b\d+\s*(s|m|h|d|w|mo|y|secs?|mins?|hours?|days?|weeks?|months?|years?)\s+ago$/i, '')
+      .trim();
+    if (lockedLink && !/\(Locked\)/.test(title)) title = `${title} (Locked)`;
     if (!title || url.href === base.href) continue;
     raw.push({ title, url: url.href, el: a });
   }
