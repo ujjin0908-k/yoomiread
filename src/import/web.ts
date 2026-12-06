@@ -1,9 +1,19 @@
 import type { DraftChapter } from './chapters';
 
+export const NO_CONNECTION = 'No connection to the app\'s server.';
+export const DROPPED = 'The connection dropped while the page was coming in.';
+
 /** Asks the site's page through the app's own server, which only reads the sites it allows. */
 export async function fetchPage(url: string): Promise<{ url: string; html: string }> {
-  const res = await fetch(`/api/fetch?url=${encodeURIComponent(url)}`);
-  const body = (await res.json().catch(() => ({}))) as { url?: string; html?: string; error?: string };
+  let res: Response;
+  try {
+    res = await fetch(`/api/fetch?url=${encodeURIComponent(url)}`);
+  } catch {
+    throw new Error(NO_CONNECTION);
+  }
+  // A body that stops halfway (the phone lost its connection, or the app went to the background) is not JSON.
+  const body = (await res.json().catch(() => undefined)) as { url?: string; html?: string; error?: string } | undefined;
+  if (!body) throw new Error(res.ok ? DROPPED : `The app's server answered ${res.status}.`);
   if (!res.ok || typeof body.html !== 'string') throw new Error(body.error ?? 'Could not read that page.');
   return { url: body.url ?? url, html: body.html };
 }
