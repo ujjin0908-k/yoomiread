@@ -33,7 +33,7 @@ Installed on the phone as a web app and works offline once loaded. Your books, n
 
 - Library with shelves, reading progress, ratings and reviews.
 - Import: PDF, ePub, pasted text, and a web link (Kakao Page, Naver Series, futiledevices.blog, chrysanthemumgarden.org,
-  wuxiaworld.com, wtr-lab.com, blume-verse.com and ridibooks.com, see below; the list is `src/import/sites.ts`).
+  wuxiaworld.com, wtr-lab.com, blume-verse.com, velicresrealm.com and ridibooks.com, see below; the list is `src/import/sites.ts`).
 - Reader: Chinese or English view, font and paper themes, highlights in colours and folders, comments.
 - Translation: chapter by chapter or in batches, with a cost estimate; a glossary built from the first chapters
   (names and terms, approved by the reader); translate ahead while reading (next 1 to 3 chapters, set in Settings).
@@ -438,6 +438,16 @@ Installed on the phone as a web app and works offline once loaded. Your books, n
 - **Web link guide (2026-12-03, owner's ask):** both link screens ("From a web link" and "Many from a link") open with a
   short Do / Don't box (`src/pages/LinkGuide.tsx`, `LinkGuide`) every time, and end with the list of sites (`LinkSites`).
   A test keeps it small (at most 5 lines of each, 80 characters a line).
+- **Velicres Realm (2026-12-06, owner's ask, for the owner only):** `velicresrealm.com` is on the list (not in the launch
+  build, like every link site). Checked on saved copies: a novel page (`/novel/<name>/`) lists 107 chapters in order (the
+  site's own index has 107; its numbers skip 31 and 95), and chapters read cleanly. Chapter pages don't link back to their
+  novel, so a single chapter link adds just that chapter. Reader changes that came with it, for every site:
+  - the innermost story box wins (`storyBox`: `itemprop="text"`, `.entry-content`, `[class*="chapter-content"]`), so a
+    donation card under the chapter is left out;
+  - line breaks (`<br>`) inside one paragraph start new paragraphs;
+  - a link that wraps another work's named cover is a card, not a chapter (a lock badge does not count);
+  - in a contents list only the box holding three quarters of the chapter links counts; `meta` parts of a link
+    ("4 months ago • 2,118 words") are dropped.
 - **Fanqie:** declined as a link source. It publishes original novels, so the reason is not licensing: a link reader
   would copy the text in bulk, and the site's terms likely restrict that. Use paste or file import for chapters you read there.
 - **Highlights:** a highlight shows only in the language it was made in (original or English).

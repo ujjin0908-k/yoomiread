@@ -10,6 +10,26 @@ export async function fetchPage(url: string): Promise<{ url: string; html: strin
 
 const NOISE = 'script, style, noscript, iframe, nav, header, footer, aside, form, button, svg, [aria-hidden="true"]';
 
+/** How much paragraph text an element holds. */
+const paraLength = (el: Element) => [...el.querySelectorAll('p')].reduce((n, p) => n + (p.textContent?.trim().length ?? 0), 0);
+
+/**
+ * The box a site marks as its post or chapter text (WordPress `itemprop="text"` / `entry-content`, or a
+ * "chapter-content" box). When one box sits inside another and holds most of its text, the inner one wins, so a
+ * donation card or a series summary next to the story is left out. Nothing when no such box holds real text.
+ */
+function storyBox(doc: Document): Element | undefined {
+  const boxes = [...doc.querySelectorAll('[itemprop="text"], .entry-content, [class*="chapter-content"], #chapter-content')];
+  let best = boxes.sort((a, b) => paraLength(b) - paraLength(a))[0];
+  if (!best || paraLength(best) < 200) return undefined;
+  for (;;) {
+    const outer = best;
+    const inner = boxes.find((b) => b !== outer && outer.contains(b) && paraLength(b) >= paraLength(outer) * 0.8);
+    if (!inner) return best;
+    best = inner;
+  }
+}
+
 /** Takes the chapter title and the paragraphs of the story out of a web page. Menus and ads are dropped. */
 export function extractChapter(html: string): DraftChapter {
   const doc = new DOMParser().parseFromString(html, 'text/html');
@@ -25,10 +45,9 @@ export function extractChapter(html: string): DraftChapter {
   // The story is usually the block with the most paragraph text. A WordPress page marks its post text as the story box
   // (itemprop="text" or "entry-content"): when that box holds the story it wins, so the series summary printed under
   // a chapter (blume-verse.com) is not added to it. A chapter locked behind a paywall has no story at all.
-  const paraLength = (el: Element) => [...el.querySelectorAll('p')].reduce((n, p) => n + (p.textContent?.trim().length ?? 0), 0);
   if (isLocked(doc)) return { title, text: '' };
-  const box = [...doc.querySelectorAll('[itemprop="text"], .entry-content')].sort((a, b) => paraLength(b) - paraLength(a))[0];
-  const candidates = box && paraLength(box) >= 200 ? [box] : [...doc.querySelectorAll('article, main, section, div')];
+  const box = storyBox(doc);
+  const candidates = box ? [box] : [...doc.querySelectorAll('article, main, section, div')];
   let best: Element = doc.body;
   let bestLength = 0;
   for (const el of candidates) {
@@ -40,7 +59,11 @@ export function extractChapter(html: string): DraftChapter {
   }
 
   // A breadcrumb can leave a "> " at the start of the first paragraph.
-  let paragraphs = [...best.querySelectorAll('p')].map((p) => p.textContent?.replace(/\s+/g, ' ').replace(/^[>›»]\s+/, '').trim() ?? '');
+  // Some sites write a whole chapter as one paragraph with line breaks (<br>) between the real paragraphs.
+  best.querySelectorAll('br').forEach((br) => br.replaceWith('\n'));
+  let paragraphs = [...best.querySelectorAll('p')].flatMap((p) =>
+    (p.textContent ?? '').split(/\n+/).map((line) => line.replace(/\s+/g, ' ').replace(/^[>›»]\s+/, '').trim()),
+  );
   if (paragraphs.filter(Boolean).length < 3) {
     // Pages without <p> tags: use the line breaks of the text.
     paragraphs = (best.textContent ?? '').split(/\n+/).map((l) => l.replace(/\s+/g, ' ').trim());
@@ -112,7 +135,7 @@ export function extractChapterLinks(html: string, pageUrl: string): ChapterLink[
   }
 
   // Every link on the page, in order. The same address can appear twice ("Start reading" and "Ch1 - Title").
-  const raw: ChapterLink[] = [];
+  const raw: (ChapterLink & { el: Element })[] = [];
   for (const a of doc.querySelectorAll('a[href]')) {
     let url: URL;
     try {
@@ -123,6 +146,9 @@ export function extractChapterLinks(html: string, pageUrl: string): ChapterLink[
     if (url.hostname !== base.hostname || (url.protocol !== 'https:' && url.protocol !== 'http:')) continue;
     // Share buttons and reply links point back at the same page with a tag on the end.
     if (url.searchParams.has('share') || url.searchParams.has('replytocom')) continue;
+    // A card that wraps another work's cover ("Latest updates": cover, title, "Read chapter →") is not this novel's list.
+    // A small badge such as a lock picture ("Locked") does not count.
+    if ([...a.querySelectorAll('img')].some((img) => { const alt = (img.getAttribute('alt') ?? '').trim(); return alt.length > 12 && !/lock/i.test(alt); })) continue;
     // Genre and tag links ("AgeGap", "Fantasy") are not chapters, though there can be many of them on one page.
     if (a.matches('[rel~="tag"]') || /^\/(genres?|tags?|categor(y|ies)|author)\//i.test(url.pathname)) continue;
     url.hash = '';
@@ -131,21 +157,22 @@ export function extractChapterLinks(html: string, pageUrl: string): ChapterLink[
     label.querySelectorAll('small, sup').forEach((badge) => badge.replaceWith(` (${badge.textContent?.trim() ?? ''}) `));
     // A lock picture marks a chapter that must be bought (blume-verse.com); the date next to a title is not part of it.
     label.querySelectorAll('img[alt="Locked" i]').forEach((img) => img.replaceWith(' (Locked) '));
-    label.querySelectorAll('[class*="date"]').forEach((date) => date.remove());
+    label.querySelectorAll('[class*="date"], [class*="meta"]').forEach((extra) => extra.remove());
     // Blocks inside a link ("Ch. 5" and "Title" in two boxes) are words apart even with no space between them.
     label.querySelectorAll('div, p, br').forEach((block) => block.after(' '));
     const title = (label.textContent ?? '').replace(/\s+/g, ' ').replace(/\(\s*\)/g, '').trim();
     if (!title || url.href === base.href) continue;
-    raw.push({ title, url: url.href });
+    raw.push({ title, url: url.href, el: a });
   }
-  const firstOfEach = (list: ChapterLink[]) => {
+  type Found = ChapterLink & { el: Element };
+  const firstOfEach = (list: Found[]) => {
     const seen = new Set<string>();
     return list.filter((l) => !seen.has(l.url) && !!seen.add(l.url));
   };
 
   // "First Chapter" and "New Chapter" buttons above a list point at chapters listed again below: the list's place wins,
   // or the newest chapter would land second in a list read oldest first.
-  const lastOfEach = (list: ChapterLink[]) => firstOfEach([...list].reverse()).reverse();
+  const lastOfEach = (list: Found[]) => firstOfEach([...list].reverse()).reverse();
   const all = firstOfEach(raw);
   let links = lastOfEach(raw.filter((l) => CHAPTER_WORD.test(l.title)));
   // A link to another novel ("Recommended: Some Novel Ch. 31") has another kind of address than the chapters around it.
@@ -153,9 +180,22 @@ export function extractChapterLinks(html: string, pageUrl: string): ChapterLink[
   for (const l of links) shapes.set(addressShape(l.url), (shapes.get(addressShape(l.url)) ?? 0) + 1);
   const [common, count] = [...shapes.entries()].sort((a, b) => b[1] - a[1])[0] ?? ['', 0];
   if (links.length >= 5 && count >= links.length * 0.8) links = links.filter((l) => addressShape(l.url) === common);
+  // The novel's own list sits in one box; cards for other novels ("Latest updates") sit elsewhere on the page. The
+  // deepest box that holds at least three quarters of the chapter links is the list, and links outside it are dropped.
+  if (links.length >= 5) {
+    const counts = new Map<Element, number>();
+    for (const l of links) for (let up = l.el.parentElement; up && up !== doc.body; up = up.parentElement) counts.set(up, (counts.get(up) ?? 0) + 1);
+    const depth = (el: Element) => {
+      let n = 0;
+      for (let up = el.parentElement; up; up = up.parentElement) n++;
+      return n;
+    };
+    const list = [...counts.entries()].filter(([, n]) => n >= links.length * 0.75).sort((a, b) => depth(b[0]) - depth(a[0]))[0]?.[0];
+    if (list) links = links.filter((l) => list.contains(l.el));
+  }
   if (links.length < 5) {
     // Titles that do not say "chapter": the biggest group of posts that share one kind of address.
-    const groups = new Map<string, ChapterLink[]>();
+    const groups = new Map<string, Found[]>();
     for (const l of all) {
       const shape = addressShape(l.url);
       if (shape.split('/').filter(Boolean).length < 1) continue;
@@ -172,7 +212,7 @@ export function extractChapterLinks(html: string, pageUrl: string): ChapterLink[
   const first = chapterNumber(links[0].title);
   const last = chapterNumber(links[links.length - 1].title);
   if (first !== undefined && last !== undefined && first > last) links.reverse();
-  return links.slice(0, 2000);
+  return links.slice(0, 2000).map(({ title, url }) => ({ title, url }));
 }
 
 /**

@@ -19,5 +19,6 @@ export const LINK_SITES: LinkSite[] = [
   { name: 'Wuxiaworld', host: 'wuxiaworld.com', note: 'Single chapters, free ones only' },
   { name: 'WTR-LAB', host: 'wtr-lab.com', note: 'Cannot be read from a link; save an ePub and use From a file' },
   { name: 'BlumeVerse', host: 'blume-verse.com', note: 'Chapters and contents pages; locked chapters cannot be read' },
+  { name: 'Velicres Realm', host: 'velicresrealm.com', note: "Chapters and a novel's chapter list (paste the novel page for many)" },
   { name: 'RIDI', host: 'ridibooks.com', note: 'Usually blocked by a bot check; paste the text if it fails' },
 ];
