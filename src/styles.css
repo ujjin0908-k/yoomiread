@@ -2810,3 +2810,10 @@ html[data-reader='night'] { background: #161614; }
 .link-guide .dont svg {
   color: #c0392b;
 }
+
+/* "Read on by Next links" in Add chapters. */
+.read-on {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}

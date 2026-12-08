@@ -22,5 +22,6 @@ export const LINK_SITES: LinkSite[] = [
   { name: 'Velicres Realm', host: 'velicresrealm.com', note: "Chapters and a novel's chapter list (paste the novel page for many)" },
   { name: 'Rainy Lotus', host: 'rainylotus.com', note: 'Chapters and contents pages; locked chapters cannot be read' },
   { name: 'Lazy Girl Translations', host: 'lazygirltranslations.com', note: 'Chapters and contents pages' },
+  { name: 'A Wandering Potato', host: 'awanderingpotato.com', note: 'Chapters; novel pages list only the first few, so use Read on for the rest' },
   { name: 'RIDI', host: 'ridibooks.com', note: 'Usually blocked by a bot check; paste the text if it fails' },
 ];

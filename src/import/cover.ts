@@ -1,5 +1,5 @@
 import { coverShaped } from '../images';
-import { extractChapter, extractChapterLinks, fetchPage, findContentsLink } from './web';
+import { extractChapter, extractChapterLinks, fetchPage, findContentsLink, MIN_CONTENTS } from './web';
 
 const MAX_BYTES = 10_000_000;
 
@@ -43,12 +43,12 @@ export async function fetchCover(html: string, pageUrl: string): Promise<Blob> {
  */
 export async function coverFromLink(link: string): Promise<Blob> {
   const page = await fetchPage(link);
-  if (extractChapterLinks(page.html, page.url).length >= 5) return fetchCover(page.html, page.url);
+  if (extractChapterLinks(page.html, page.url).length >= MIN_CONTENTS) return fetchCover(page.html, page.url);
   const up = findContentsLink(page.html, page.url);
   if (up) {
     const contents = await fetchPage(up);
     // A guessed contents page only counts when it really lists chapters.
-    if (extractChapterLinks(contents.html, contents.url).length >= 5) return fetchCover(contents.html, contents.url);
+    if (extractChapterLinks(contents.html, contents.url).length >= MIN_CONTENTS) return fetchCover(contents.html, contents.url);
   }
   return fetchCover(page.html, page.url);
 }
@@ -69,11 +69,11 @@ export interface Novel {
 export async function lookUpNovel(html: string, pageUrl: string): Promise<Novel | undefined> {
   try {
     let contents = { html, url: pageUrl };
-    if (extractChapterLinks(html, pageUrl).length < 5) {
+    if (extractChapterLinks(html, pageUrl).length < MIN_CONTENTS) {
       const up = findContentsLink(html, pageUrl);
       if (!up) return undefined;
       contents = await fetchPage(up);
-      if (extractChapterLinks(contents.html, contents.url).length < 5) return undefined;
+      if (extractChapterLinks(contents.html, contents.url).length < MIN_CONTENTS) return undefined;
     }
     const cover = await fetchCover(contents.html, contents.url).catch(() => undefined);
     return { url: contents.url, title: extractChapter(contents.html).title, cover };

@@ -463,6 +463,17 @@ Installed on the phone as a web app and works offline once loaded. Your books, n
   site: a paragraph made only of previous / next / contents links is dropped; a short first line the title ends with
   ("Chapter 131") is dropped; a short Ko-fi / Patreon note at the start or end is dropped; a same-site link named "All
   Chapter" / "Table of Contents" is tried as the novel page.
+- **A Wandering Potato and "Read on" (2026-12-08, owner's ask):** `awanderingpotato.com` is on the list (not in the
+  launch build). Its novel pages list only the first few chapters ("TOC: CH.1 | CH.2 | CH.3"); every later chapter is
+  reached by the ">>" link on the chapter before it. So Add chapters now has **Read on by Next links**: from the
+  book's last chapter on that site (or the last one listed), it follows each chapter's own Next / ">>" link
+  (`findNextLink`, searched only inside the story box so the site's "next post" can't lead to another novel), saving
+  up to 20 new chapters, and stops at the latest chapter. Tested live on *Have You Eaten?*: 3 listed + 20 read on (to
+  Ch.22). Split chapters (Ch.20.1, Ch.20.2) take the next free number, so the app's numbers can run one ahead of the
+  titles. Reader changes for every site: links inside a "related" box are skipped; 3 or 4 chapter links side by side
+  (not Next/Previous, on a page with under 2,500 characters of story) count as a contents page (`MIN_CONTENTS` = 3,
+  was 5); a line of only arrows and TOC links ("<< _ TOC >>") is dropped; a pasted chapter whose novel page can't be
+  found but has a Next link is offered on its own, ready for Read on.
 - **Batch reads that lose the connection (2026-12-06, owner's report):** on the phone, chapters 83 to 108 of a Velicres
   novel all failed with "Could not read that page." The live server read them fine from the build machine (30 in a row,
   no failures), so the phone's connection most likely dropped (Velicres pages are about 600 KB; going to the background

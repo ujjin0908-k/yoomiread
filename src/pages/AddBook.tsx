@@ -13,7 +13,7 @@ import { SHELVES, guessLanguage, moveToShelf, newId } from '../logic';
 import type { DraftChapter } from '../import/chapters';
 import { toPicture } from '../picture';
 import { lookUpNovel } from '../import/cover';
-import { extractChapter, extractChapterLinks, failedReadReason, fetchPage, lockedChapter, scriptOnlyReason } from '../import/web';
+import { extractChapter, extractChapterLinks, failedReadReason, MIN_CONTENTS, fetchPage, lockedChapter, scriptOnlyReason } from '../import/web';
 import { numbersFor } from '../import/range';
 import { webLink } from '../sources';
 import { LinkGuide, LinkSites } from './LinkGuide';
@@ -92,7 +92,7 @@ export function AddBook({ shelf = 'reading', onClose }: { shelf?: Shelf; onClose
       const chapter = extractChapter(page.html);
       // A contents page lists many chapters. It becomes a new book, and its chapters are listed to pick from.
       const listed = extractChapterLinks(page.html, page.url);
-      if (listed.length >= 5) {
+      if (listed.length >= MIN_CONTENTS) {
         const host = new URL(page.url).hostname.replace(/^www\./, '');
         await save(
           {

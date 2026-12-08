@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { chapterNumber, extractChapter, extractChapterLinks, findContentsChapter, findContentsLink, lockedChapter, looksLikeContents } from './web';
+import { chapterNumber, extractChapter, extractChapterLinks, findContentsChapter, findContentsLink, findNextLink, lockedChapter, looksLikeContents } from './web';
 import { ALLOWED_SITES, checkWebUrl } from '../../netlify/edge-functions/fetch-page';
 import { LINK_SITES } from './sites';
 
@@ -278,5 +278,31 @@ describe('a translation blog with chapter navigation in the text (like lazygirlt
   });
   it('finds the novel page from the "All Chapter" link', () => {
     expect(findContentsLink(page, 'https://site.example/some-novel-chapter-131/')).toBe('https://site.example/series/some-novel/');
+  });
+});
+
+describe('a blog whose novel page lists only the first chapters (like awanderingpotato.com)', () => {
+  const story = (n: number) => Array.from({ length: n }, (_, i) => `<p>Line ${i + 1} of the story, long enough to read as a real paragraph of the chapter text here.</p>`).join('');
+  const related = `<div class="related-post"><h2>Related Posts</h2><a href="https://potato.example/2026/10/08/rules-ch-379/"><img alt="" src="x.jpg"></a><a href="https://potato.example/2026/10/08/rules-ch-379/">Rules Ch.379</a><a href="https://potato.example/2026/10/07/rules-ch-378/">Rules Ch.378</a></div>`;
+  const novel = `<html><body><div class="entry-content">${story(4)}<p><strong>TOC</strong></p>
+    <p><a href="https://potato.example/2026/01/15/skeleton-ch-1/">CH1</a> | <a href="https://potato.example/2026/01/16/skeleton-ch-2/">CH2</a> | <a href="https://potato.example/2026/01/16/skeleton-ch-3/">CH3</a></p></div>${related}</body></html>`;
+  const chapter = `<html><head><title>Skeleton Ch.2</title></head><body><h1>Skeleton Ch.2</h1><div class="entry-content">${story(40)}
+    <p class="has-text-align-center"><a href="https://potato.example/2026/01/15/skeleton-ch-1/">&lt;&lt;</a> _ <a href="https://potato.example/2026/01/01/skeleton/">TOC</a> <a href="https://potato.example/2026/01/16/skeleton-ch-3/">&gt;&gt;</a></p></div>
+    <div class="post-navigation"><a href="https://potato.example/2026/01/17/other-novel-ch-9/" rel="next">Next post</a></div>${related}</body></html>`;
+  it('takes the few listed chapters and leaves out "Related Posts"', () => {
+    expect(extractChapterLinks(novel, 'https://potato.example/2026/01/01/skeleton/').map((l) => l.title)).toEqual(['CH1', 'CH2', 'CH3']);
+  });
+  it('does not take a chapter page for a contents page', () => {
+    expect(extractChapterLinks(chapter, 'https://potato.example/2026/01/16/skeleton-ch-2/')).toEqual([]);
+  });
+  it('drops the "<< _ TOC >>" line from the story', () => {
+    expect(extractChapter(chapter).text).not.toMatch(/<<|>>|TOC/);
+  });
+  it("finds the chapter's own >> link, not the site's next post", () => {
+    expect(findNextLink(chapter, 'https://potato.example/2026/01/16/skeleton-ch-2/')).toBe('https://potato.example/2026/01/16/skeleton-ch-3/');
+    expect(findNextLink(`<html><body><div class="entry-content">${story(10)}</div></body></html>`, 'https://potato.example/a/')).toBeUndefined();
+  });
+  it('finds the novel page from the TOC link', () => {
+    expect(findContentsLink(chapter, 'https://potato.example/2026/01/16/skeleton-ch-2/')).toBe('https://potato.example/2026/01/01/skeleton/');
   });
 });
