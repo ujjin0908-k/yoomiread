@@ -456,6 +456,13 @@ Installed on the phone as a web app and works offline once loaded. Your books, n
   blocks inside a link spaced on both sides; without a site story box, the biggest block narrows to the box holding 90%
   of its text (drops a reactions box); a first line that repeats the heading is dropped; a page with lock words
   ("This chapter is locked") and under 300 characters of story counts as locked (`LOCK_WORDS`).
+- **Lazy Girl Translations (2026-12-08, owner's ask):** `lazygirltranslations.com` is on the list (not in the launch
+  build). Checked on saved copies: a novel page (`/series/<name>/`) lists every chapter in order (281 on *I Rely On the
+  Collapse of the Character Setting…*; the site itself lists Chapter 131 twice, same text); chapters read cleanly; a
+  single chapter link finds its novel page through its "All Chapter" link. Reader changes that came with it, for every
+  site: a paragraph made only of previous / next / contents links is dropped; a short first line the title ends with
+  ("Chapter 131") is dropped; a short Ko-fi / Patreon note at the start or end is dropped; a same-site link named "All
+  Chapter" / "Table of Contents" is tried as the novel page.
 - **Batch reads that lose the connection (2026-12-06, owner's report):** on the phone, chapters 83 to 108 of a Velicres
   novel all failed with "Could not read that page." The live server read them fine from the build machine (30 in a row,
   no failures), so the phone's connection most likely dropped (Velicres pages are about 600 KB; going to the background

@@ -79,6 +79,10 @@ export function extractChapter(html: string): DraftChapter {
   // A breadcrumb can leave a "> " at the start of the first paragraph.
   // Some sites write a whole chapter as one paragraph with line breaks (<br>) between the real paragraphs.
   best.querySelectorAll('br').forEach((br) => br.replaceWith('\n'));
+  // A line of links to the previous and next chapter ("<Previous Chapter<Table of Contents>Next Chapter>") is not story.
+  best.querySelectorAll('p').forEach((p) => {
+    if (isNavLine(p)) p.remove();
+  });
   let paragraphs = [...best.querySelectorAll('p')].flatMap((p) =>
     (p.textContent ?? '').split(/\n+/).map((line) => line.replace(/\s+/g, ' ').replace(/^[>›»]\s+/, '').trim()),
   );
@@ -88,13 +92,35 @@ export function extractChapter(html: string): DraftChapter {
   }
   paragraphs = paragraphs.filter(Boolean);
   // The chapter's heading printed again as its first line.
-  if (paragraphs.length > 1 && paragraphs[0].toLowerCase() === title.toLowerCase()) paragraphs.shift();
+  // Also a short "Chapter 131" line when the title ends with it ("Some Novel Chapter 131").
+  const first = paragraphs[0]?.toLowerCase() ?? '';
+  if (paragraphs.length > 1 && (first === title.toLowerCase() || (first.length <= 40 && title.toLowerCase().endsWith(` ${first}`)))) paragraphs.shift();
+  // A translator's note asking for support (Ko-fi, Patreon) at the start or end of the chapter.
+  while (paragraphs.length > 1 && isSupportNote(paragraphs[paragraphs.length - 1])) paragraphs.pop();
+  while (paragraphs.length > 1 && isSupportNote(paragraphs[0])) paragraphs.shift();
   // Blogs end a post with empty labels such as "By:" and "Posted in:". They are not part of the story.
   while (paragraphs.length && /^[\w ]{1,20}:$/.test(paragraphs[paragraphs.length - 1])) paragraphs.pop();
   const text = paragraphs.join('\n\n');
   // A page that says the chapter is locked, with only a few lines (a price, a sign-in prompt), has no story to read.
   if (text.length < 300 && LOCK_WORDS.test(doc.body?.textContent ?? '')) return { title, text: '' };
   return { title, text };
+}
+
+/** Link words of a chapter's navigation: previous, next, the contents page. */
+const NAV_LINK = /^(previous|prev|next)( chapter)?$|^(table of )?contents$|^(index|toc|chapter list|all chapters?)$/i;
+
+/** A paragraph made only of navigation links and arrows or brackets between them. */
+function isNavLine(p: Element): boolean {
+  const links = [...p.querySelectorAll('a')];
+  if (!links.length || !links.every((a) => NAV_LINK.test((a.textContent ?? '').replace(/\s+/g, ' ').trim()))) return false;
+  let rest = p.textContent ?? '';
+  for (const a of links) rest = rest.replace(a.textContent ?? '', '');
+  return !/[\p{L}\p{N}]/u.test(rest);
+}
+
+/** A short note asking readers to support the translator, not part of the story. */
+function isSupportNote(line: string): boolean {
+  return line.length < 400 && /\b(ko-?fi|patreon|buy me a coffee)\b/i.test(line);
 }
 
 /** A chapter the site only shows after logging in or buying: its story box holds a "buy this" notice instead. */
@@ -280,6 +306,17 @@ export function findContentsLink(html: string, pageUrl: string): string | undefi
     for (const code of codes) {
       const hit = new RegExp(`[{,\\s]${code}\\s*:\\s*['"](/[^'"]+/)['"]`).exec(source);
       if (hit) return new URL(hit[1], base.origin).href;
+    }
+  }
+  // A link named for the contents page ("All Chapter", "Table of Contents") on the same site (lazygirltranslations.com).
+  for (const a of doc.querySelectorAll('a[href]')) {
+    const name = (a.getAttribute('aria-label') || a.textContent || '').replace(/\s+/g, ' ').trim();
+    if (!/^(all chapters?|(table of )?contents|chapter list|index|toc)$/i.test(name)) continue;
+    try {
+      const url = new URL(a.getAttribute('href')!, base);
+      if (url.origin === base.origin && url.pathname.replace(/\/+$/, '') !== base.pathname.replace(/\/+$/, '')) return url.href;
+    } catch {
+      // Not a web address: skip it.
     }
   }
   // Otherwise a link on the page to a parent address: /novel-tl/tour/tour-1/ sits under /novel-tl/tour/, which is the
