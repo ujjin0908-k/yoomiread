@@ -252,3 +252,31 @@ describe('a reading site with paid chapters and reactions (like rainylotus.com)'
     expect(extractChapter(html).text).toBe('');
   });
 });
+
+describe('a translation blog with chapter navigation in the text (like lazygirltranslations.com)', () => {
+  const story = Array.from({ length: 6 }, (_, i) => `<p>Story paragraph ${i + 1} with enough words to be a real part of the chapter text.</p>`).join('');
+  const page = `<html><head><title>Some Novel Chapter 131 – Site</title></head><body>
+    <div class="entry-header"><h1>Some Novel Chapter 131</h1></div>
+    <div class="nvs"><a href="https://site.example/series/some-novel/" aria-label="All Chapter"><i class="fas fa-list-ul"></i> All Chapter</a></div>
+    <div class="entry-content" itemprop="text">
+      <p><strong>Chapte</strong>r 131</p>
+      <p>&lt;<a href="/some-novel-chapter-130">Previous Chapter</a>&lt;<a href="/some-novel/">Table of Contents</a>&gt;<a href="/some-novel-chapter-132">Next Chapter</a>&gt;</p>
+      ${story}
+      <p><em>If you love what I do, consider supporting me at <a href="https://ko-fi.com/x">Kofi</a>.</em></p>
+      <p>&lt;<a href="/some-novel-chapter-130">Previous Chapter</a>&lt;<a href="/some-novel/">Table of Contents</a>&gt;<a href="/some-novel-chapter-132">Next Chapter</a>&gt;</p>
+    </div></body></html>`;
+  it('drops the navigation lines, the repeated chapter number and the support note', () => {
+    const { title, text } = extractChapter(page);
+    expect(title).toBe('Some Novel Chapter 131');
+    expect(text.startsWith('Story paragraph 1')).toBe(true);
+    expect(text.endsWith('real part of the chapter text.')).toBe(true);
+    expect(text).not.toMatch(/Previous Chapter|Kofi|^Chapter 131/);
+  });
+  it('keeps a story line that only mentions the next chapter in words', () => {
+    const html = `<html><body><div class="entry-content">${story}<p>He said <a href="/x">next</a> time he would come.</p></div></body></html>`;
+    expect(extractChapter(html).text).toContain('He said next time he would come.');
+  });
+  it('finds the novel page from the "All Chapter" link', () => {
+    expect(findContentsLink(page, 'https://site.example/some-novel-chapter-131/')).toBe('https://site.example/series/some-novel/');
+  });
+});
