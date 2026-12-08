@@ -107,7 +107,7 @@ export function extractChapter(html: string): DraftChapter {
 }
 
 /** Link words of a chapter's navigation: previous, next, the contents page. */
-const NAV_LINK = /^(previous|prev|next)( chapter)?$|^(table of )?contents$|^(index|toc|chapter list|all chapters?)$/i;
+const NAV_LINK = /^(previous|prev|next)( chapter)?$|^(table of )?contents$|^(index|toc|chapter list|all chapters?)$|^[<>«»‹›←→]+$/i;
 
 /** A paragraph made only of navigation links and arrows or brackets between them. */
 function isNavLine(p: Element): boolean {
@@ -115,6 +115,7 @@ function isNavLine(p: Element): boolean {
   if (!links.length || !links.every((a) => NAV_LINK.test((a.textContent ?? '').replace(/\s+/g, ' ').trim()))) return false;
   let rest = p.textContent ?? '';
   for (const a of links) rest = rest.replace(a.textContent ?? '', '');
+  // Only arrows, brackets, bars or a "_" between the links ("<< _ >>", "TOC >>").
   return !/[\p{L}\p{N}]/u.test(rest);
 }
 
@@ -203,6 +204,8 @@ export function extractChapterLinks(html: string, pageUrl: string): ChapterLink[
     // A card that wraps another work's cover ("Latest updates": cover, title, "Read chapter →") is not this novel's list.
     // A small badge such as a lock picture ("Locked") does not count.
     if ([...a.querySelectorAll('img')].some((img) => { const alt = (img.getAttribute('alt') ?? '').trim(); return alt.length > 12 && !/lock/i.test(alt); })) continue;
+    // A "Related Posts" box under the page links to other novels' latest chapters (awanderingpotato.com).
+    if (a.closest('[class*="related"]')) continue;
     // Genre and tag links ("AgeGap", "Fantasy") are not chapters, though there can be many of them on one page.
     if (a.matches('[rel~="tag"]') || /^\/(genres?|tags?|categor(y|ies)|author)\//i.test(url.pathname)) continue;
     url.hash = '';
@@ -262,6 +265,15 @@ export function extractChapterLinks(html: string, pageUrl: string): ChapterLink[
     const list = [...counts.entries()].filter(([, n]) => n >= links.length * 0.75).sort((a, b) => depth(b[0]) - depth(a[0]))[0]?.[0];
     if (list) links = links.filter((l) => list.contains(l.el));
   }
+  // A new novel's page can list only a few chapters ("TOC: CH1 | CH2 | CH3" on awanderingpotato.com; the rest are
+  // reached by each chapter's ">>" link). Three or more chapter links side by side in one box count, when none is a
+  // "Next" or "Previous" link and the page has no chapter's worth of story (a chapter page links its neighbours).
+  const few =
+    links.length >= 3 &&
+    links.every((l) => !NAV_LINK.test(l.title) && l.el.parentElement === links[0].el.parentElement) &&
+    extractChapter(html).text.length < 2500
+      ? links
+      : [];
   if (links.length < 5) {
     // Titles that do not say "chapter": the biggest group of posts that share one kind of address.
     const groups = new Map<string, Found[]>();
@@ -273,7 +285,7 @@ export function extractChapterLinks(html: string, pageUrl: string): ChapterLink[
       groups.set(shape, [...(groups.get(shape) ?? []), l]);
     }
     const biggest = [...groups.values()].sort((a, b) => b.length - a.length)[0];
-    links = biggest && biggest.length >= 5 ? biggest : [];
+    links = biggest && biggest.length >= 5 ? biggest : few;
   }
   if (links.length < 2) return [];
 
@@ -338,9 +350,45 @@ export function findContentsLink(html: string, pageUrl: string): string | undefi
   return undefined;
 }
 
+/** Link words that lead to the next chapter. */
+const NEXT_LINK = /^(next( chapter)?|next ?[>»›→]+|[>»›→]+)$/i;
+
+/**
+ * The next chapter's address, from the chapter's own "Next" or ">>" link, for sites whose contents page does not
+ * list every chapter (awanderingpotato.com). Only the story box is searched when the page has one, because the
+ * site's own "next post" link can lead to another novel.
+ */
+export function findNextLink(html: string, pageUrl: string): string | undefined {
+  let base: URL;
+  try {
+    base = new URL(pageUrl);
+  } catch {
+    return undefined;
+  }
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const area = storyBox(doc) ?? doc.body;
+  if (!area) return undefined;
+  const here = base.pathname.replace(/\/+$/, '');
+  for (const a of area.querySelectorAll('a[href]')) {
+    const name = (a.textContent || a.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim();
+    if (!NEXT_LINK.test(name) && a.getAttribute('rel') !== 'next') continue;
+    try {
+      const url = new URL(a.getAttribute('href')!, base);
+      url.hash = '';
+      if (url.origin === base.origin && url.pathname.replace(/\/+$/, '') !== here) return url.href;
+    } catch {
+      // Not a web address: skip it.
+    }
+  }
+  return undefined;
+}
+
+/** The fewest chapter links a contents page has (most list many more; see extractChapterLinks). */
+export const MIN_CONTENTS = 3;
+
 /** True when a page is a list of chapters, not a chapter. */
 export function looksLikeContents(html: string, pageUrl: string): boolean {
-  return extractChapterLinks(html, pageUrl).length >= 5;
+  return extractChapterLinks(html, pageUrl).length >= MIN_CONTENTS;
 }
 
 /**

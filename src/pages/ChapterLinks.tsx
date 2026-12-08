@@ -4,7 +4,7 @@ import { db } from '../db';
 import { guessLanguage, newId, nextChapterNumber } from '../logic';
 import { toPicture } from '../picture';
 import { fetchCover } from '../import/cover';
-import { chapterNumber, extractChapter, extractChapterLinks, failedReadReason, fetchPage, lockedChapter, findContentsChapter, findContentsLink, scriptOnlyReason, type ChapterLink } from '../import/web';
+import { chapterNumber, extractChapter, extractChapterLinks, failedReadReason, fetchPage, lockedChapter, findContentsChapter, findContentsLink, findNextLink, scriptOnlyReason, type ChapterLink } from '../import/web';
 import { guessNumbers, inRange } from '../import/range';
 import { webLink } from '../sources';
 import { LinkGuide, LinkSites } from './LinkGuide';
@@ -47,15 +47,15 @@ function whenVisible(signal: AbortSignal): Promise<void> {
   });
 }
 
-/** Reads one chapter's text. Tries a second time after a short wait when the site hiccups. */
-async function readChapter(url: string, signal: AbortSignal): Promise<string> {
+/** Reads one chapter: its text, its title and the page. Tries a second time after a short wait when the site hiccups. */
+async function readChapter(url: string, signal: AbortSignal): Promise<{ text: string; title: string; html: string; url: string }> {
   for (let attempt = 0; ; attempt++) {
     try {
       const page = await fetchPage(url);
-      const { text } = extractChapter(page.html);
+      const { text, title } = extractChapter(page.html);
       if (!text && lockedChapter(page.html)) throw new Error('locked on the site');
       if (!text) throw new Error('No story text was found.');
-      return text;
+      return { text, title, html: page.html, url: page.url };
     } catch (e) {
       if (attempt >= 1 || signal.aborted || (e instanceof Error && e.message === 'locked on the site')) throw e;
       // A phone that put the app in the background drops its connections: try again once the app is back on screen.
@@ -124,6 +124,16 @@ export function ChapterLinks({
           links = extractChapterLinks(page.html, page.url);
         }
       }
+      if (!links.length) {
+        // A chapter whose novel page could not be found, but which links to the next chapter: start from it, and
+        // "Read on" follows the Next links from there.
+        const pasted = await fetchPage(url);
+        const chapter = extractChapter(pasted.html);
+        if (chapter.text && findNextLink(pasted.html, pasted.url)) {
+          page = pasted;
+          links = [{ title: chapter.title, url: pasted.url }];
+        }
+      }
       if (!links.length) throw new Error("No chapter links were found on that page. Paste the novel's contents page, the one that lists all its chapters.");
       contents.current = { html: page.html, url: page.url };
       setLink(page.url);
@@ -176,7 +186,7 @@ export function ChapterLinks({
         const l = todo[i];
         setStatus(`Reading ${i + 1} of ${todo.length}: ${l.title}`);
         try {
-          const text = await readChapter(l.url, controller.signal);
+          const { text } = await readChapter(l.url, controller.signal);
           const n = numbers[(found ?? []).indexOf(l)] ?? chapterNumber(l.title);
           const taken = new Set(existing.map((c) => c.number));
           const row: Chapter = {
@@ -229,6 +239,81 @@ export function ChapterLinks({
           `Stopped after ${STOP_AFTER} chapters in a row could not be read (${failed[failed.length - 1]?.replace(/^.*\((.*)\)$/, '$1').replace(/\.$/, '').toLowerCase() ?? 'failed'}). This is usually the connection, or the app going to the background. Keep YoomiRead open on the screen and tap Add to carry on: the chapters not read yet are still ticked.`,
         );
       } else if (failed.length) parts.push(`Not read: ${failed.join('; ')}. They are still ticked, so tap Add again to try them.`);
+      setSummary(parts.join(' '));
+      setStatus('');
+      setRunning(false);
+    }
+  }
+
+  /**
+   * Some sites do not list every chapter on the novel's page (awanderingpotato.com lists the first few). From the
+   * book's last chapter on this site (or the last one listed), each chapter's own "Next" link is followed, up to
+   * DEFAULT_BATCH new chapters, and each is saved as it arrives.
+   */
+  async function readOn() {
+    const host = (u: string) => {
+      try {
+        return new URL(u).hostname;
+      } catch {
+        return '';
+      }
+    };
+    const site = host(link);
+    const own = chapters.filter((c) => c.url && host(c.url) === site).sort((a, b) => a.number - b.number || a.createdAt - b.createdAt);
+    const startUrl = own[own.length - 1]?.url ?? found?.[found.length - 1]?.url;
+    if (!startUrl) return;
+    setRunning(true);
+    setError('');
+    setSummary('');
+    const controller = new AbortController();
+    stop.current = controller;
+    const awake = await navigator.wakeLock?.request('screen').catch(() => undefined);
+    let added = 0;
+    let end = '';
+    try {
+      let existing = (await db.chapters.where('bookId').equals(book.id).toArray()) as Chapter[];
+      const seen = new Set(existing.map((c) => c.url).filter(Boolean));
+      const save = async (page: { text: string; title: string; url: string }) => {
+        const n = chapterNumber(page.title);
+        const taken = new Set(existing.map((c) => c.number));
+        const row: Chapter = {
+          id: newId(),
+          bookId: book.id,
+          number: n !== undefined && !taken.has(n) ? n : nextChapterNumber(existing),
+          title: page.title,
+          url: page.url,
+          read: false,
+          createdAt: Date.now(),
+        };
+        await db.addChapters([{ chapter: row, text: page.text }]);
+        existing = [...existing, row];
+        seen.add(page.url);
+        added++;
+      };
+      setStatus('Reading the last chapter to find its Next link…');
+      let page = await readChapter(startUrl, controller.signal);
+      // The start is a listed chapter not in the book yet: it is added too.
+      if (!seen.has(startUrl)) await save(page);
+      while (added < DEFAULT_BATCH && !controller.signal.aborted) {
+        const next = findNextLink(page.html, page.url);
+        if (!next || seen.has(next)) {
+          end = `“${page.title}” has no Next link to a new chapter: it is the latest one on the site.`;
+          break;
+        }
+        await wait(PAUSE_MS, controller.signal);
+        if (controller.signal.aborted) break;
+        setStatus(`Reading on: ${added + 1} of up to ${DEFAULT_BATCH}`);
+        page = await readChapter(next, controller.signal);
+        await save(page);
+      }
+      if (added) await db.books.update(book.id, { updatedAt: Date.now() });
+    } catch (e) {
+      if (!controller.signal.aborted) end = `Stopped: ${e instanceof Error ? e.message : 'a chapter could not be read.'} Tap Read on to carry on.`;
+    } finally {
+      await awake?.release().catch(() => {});
+      const parts = [`Added ${added} ${added === 1 ? 'chapter' : 'chapters'}.`];
+      if (controller.signal.aborted) parts.push('Stopped.');
+      if (end) parts.push(end);
       setSummary(parts.join(' '));
       setStatus('');
       setRunning(false);
@@ -353,6 +438,13 @@ export function ChapterLinks({
               );
             })}
           </ul>
+
+          <div className="read-on">
+            <p className="small muted">Not every chapter listed? Read on follows each chapter's Next link from the last chapter in this book, {DEFAULT_BATCH} at a time.</p>
+            <button type="button" className="filter-chip" disabled={running} onClick={() => void readOn()}>
+              Read on by Next links
+            </button>
+          </div>
 
           {status && (
             <p className="small" role="status">
