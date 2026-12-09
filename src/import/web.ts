@@ -43,11 +43,18 @@ function storyBox(doc: Document): Element | undefined {
 /** Takes the chapter title and the paragraphs of the story out of a web page. Menus and ads are dropped. */
 export function extractChapter(html: string): DraftChapter {
   const doc = new DOMParser().parseFromString(html, 'text/html');
+  // A heading kept inside the page's <header> (52shuku.net) is removed with the menus; it still counts when the page
+  // title starts with it, so a site name in the header never wins.
+  const headerHeading = [...doc.querySelectorAll('header h1')]
+    .map((h) => h.textContent?.replace(/\s+/g, ' ').trim() ?? '')
+    .find((h) => h && doc.title.trim().startsWith(h));
   doc.querySelectorAll(NOISE).forEach((el) => el.remove());
 
   // The heading, unless it is some other part of the page ("Related Novels") and the page title names the chapter.
   // The page title comes without the site's own name on the end ("Chapter 1 – Some Site").
-  const heading = doc.querySelector('h1')?.textContent?.replace(/\s+/g, ' ').trim();
+  const heading =
+    doc.querySelector('h1')?.textContent?.replace(/\s+/g, ' ').trim() ||
+    headerHeading;
   const pageTitle = doc.title.replace(/\s+[–—|-]\s+([^–—|]+)$/, (whole, last: string) => (CHAPTER_WORD.test(last) ? whole : '')).trim();
   const title =
     heading && (!pageTitle || pageTitle.toLowerCase().includes(heading.toLowerCase()) || !CHAPTER_WORD.test(pageTitle)) ? heading : pageTitle || heading || 'Chapter';
@@ -80,8 +87,11 @@ export function extractChapter(html: string): DraftChapter {
   // Some sites write a whole chapter as one paragraph with line breaks (<br>) between the real paragraphs.
   best.querySelectorAll('br').forEach((br) => br.replaceWith('\n'));
   // A line of links to the previous and next chapter ("<Previous Chapter<Table of Contents>Next Chapter>") is not story.
+  // A closing line of site links with a short label ("传送门：排行榜单 | 作者") is dropped when it ends the page.
+  const linkLines = new Set<string>();
   best.querySelectorAll('p').forEach((p) => {
     if (isNavLine(p)) p.remove();
+    else if (isLinkLine(p)) linkLines.add((p.textContent ?? '').replace(/\s+/g, ' ').trim());
   });
   let paragraphs = [...best.querySelectorAll('p')].flatMap((p) =>
     (p.textContent ?? '').split(/\n+/).map((line) => line.replace(/\s+/g, ' ').replace(/^[>›»]\s+/, '').trim()),
@@ -96,7 +106,7 @@ export function extractChapter(html: string): DraftChapter {
   const first = paragraphs[0]?.toLowerCase() ?? '';
   if (paragraphs.length > 1 && (first === title.toLowerCase() || (first.length <= 40 && title.toLowerCase().endsWith(` ${first}`)))) paragraphs.shift();
   // A translator's note asking for support (Ko-fi, Patreon) at the start or end of the chapter.
-  while (paragraphs.length > 1 && isSupportNote(paragraphs[paragraphs.length - 1])) paragraphs.pop();
+  while (paragraphs.length > 1 && (isSupportNote(paragraphs[paragraphs.length - 1]) || linkLines.has(paragraphs[paragraphs.length - 1]))) paragraphs.pop();
   while (paragraphs.length > 1 && isSupportNote(paragraphs[0])) paragraphs.shift();
   // Blogs end a post with empty labels such as "By:" and "Posted in:". They are not part of the story.
   while (paragraphs.length && /^[\w ]{1,20}:$/.test(paragraphs[paragraphs.length - 1])) paragraphs.pop();
@@ -107,7 +117,8 @@ export function extractChapter(html: string): DraftChapter {
 }
 
 /** Link words of a chapter's navigation: previous, next, the contents page. */
-const NAV_LINK = /^(previous|prev|next)( chapter)?$|^(table of )?contents$|^(index|toc|chapter list|all chapters?)$|^[<>«»‹›←→]+$/i;
+const NAV_LINK =
+  /^(previous|prev|next)( chapter)?$|^(table of )?contents$|^(index|toc|chapter list|all chapters?)$|^[<>«»‹›←→]+$|^(上一[章页頁]|下一[章页頁]|(返回)?目录|(返回)?目錄|首页|尾页|末页)$/i;
 
 /** A paragraph made only of navigation links and arrows or brackets between them. */
 function isNavLine(p: Element): boolean {
@@ -119,9 +130,29 @@ function isNavLine(p: Element): boolean {
   return !/[\p{L}\p{N}]/u.test(rest);
 }
 
+/** A link inside running text: its paragraph has more than 20 letters of words outside any link. */
+function inProse(a: Element): boolean {
+  const box = a.closest('p, li, td, dd');
+  if (!box) return false;
+  let rest = box.textContent ?? '';
+  for (const link of box.querySelectorAll('a')) rest = rest.replace(link.textContent ?? '', '');
+  return (rest.match(/[\p{L}\p{N}]/gu) ?? []).length > 20;
+}
+
+/** A paragraph of links with at most a short label beside them ("传送门：", "See also:"). */
+function isLinkLine(p: Element): boolean {
+  const links = [...p.querySelectorAll('a')];
+  if (!links.length) return false;
+  let rest = p.textContent ?? '';
+  for (const a of links) rest = rest.replace(a.textContent ?? '', '');
+  return rest.replace(/[\s|｜/·•,，:：]/g, '').length <= 8;
+}
+
 /** A short note asking readers to support the translator, not part of the story. */
 function isSupportNote(line: string): boolean {
-  return line.length < 400 && /\b(ko-?fi|patreon|buy me a coffee)\b/i.test(line);
+  if (line.length >= 400) return false;
+  // Also the site's own line asking to bookmark its address ("…记得收藏网址 https://…"), which no story line holds.
+  return /\b(ko-?fi|patreon|buy me a coffee)\b/i.test(line) || (line.length < 200 && /https?:\/\/\S/.test(line));
 }
 
 /** A chapter the site only shows after logging in or buying: its story box holds a "buy this" notice instead. */
@@ -149,13 +180,13 @@ export interface ChapterLink {
 }
 
 const CHAPTER_WORD =
-  /\bchapters?\b|\bch\.?\s*\d|\bepisode\b|\bep\.?\s*\d|\bprologue\b|\bepilogue\b|\bextra\b|\bside story\b|\bafterword\b|\binterlude\b|第\s*[0-9零一二三四五六七八九十百千两]+\s*[章话話回节節卷]/i;
+  /\bchapters?\b|\bch\.?\s*\d|\bepisode\b|\bep\.?\s*\d|\bprologue\b|\bepilogue\b|\bextra\b|\bside story\b|\bafterword\b|\binterlude\b|第\s*[0-9零一二三四五六七八九十百千两]+\s*[章话話回节節卷页頁]/i;
 
 /** The chapter number written in a title ("Chapter 12: ...", "第12章"), if there is one. */
 export function chapterNumber(title: string): number | undefined {
   const m =
     /(?:chapter|ch\.?|episode|ep\.?)\s*(\d+)/i.exec(title) ??
-    /第\s*(\d+)\s*[章话話回节節]/.exec(title) ??
+    /第\s*(\d+)\s*[章话話回节節页頁]/.exec(title) ??
     // Korean: "제12화", "제 3 장", "12화".
     /제\s*(\d+)\s*[화장]/.exec(title) ??
     /(?:^|\s)(\d+)\s*화(?:\s|$|[:.])/.exec(title);
@@ -278,6 +309,8 @@ export function extractChapterLinks(html: string, pageUrl: string): ChapterLink[
     // Titles that do not say "chapter": the biggest group of posts that share one kind of address.
     const groups = new Map<string, Found[]>();
     for (const l of all) {
+      // A keyword linked inside a story sentence ("祁遇<a>穿书</a>了，还穿成了…" on 52shuku.net) is not a list entry.
+      if (inProse(l.el)) continue;
       const shape = addressShape(l.url);
       if (shape.split('/').filter(Boolean).length < 1) continue;
       // "/series/some-novel/" links are other novels (a sidebar of recommendations), not this novel's chapters.
@@ -323,7 +356,7 @@ export function findContentsLink(html: string, pageUrl: string): string | undefi
   // A link named for the contents page ("All Chapter", "Table of Contents") on the same site (lazygirltranslations.com).
   for (const a of doc.querySelectorAll('a[href]')) {
     const name = (a.getAttribute('aria-label') || a.textContent || '').replace(/\s+/g, ' ').trim();
-    if (!/^(all chapters?|(table of )?contents|chapter list|index|toc)$/i.test(name)) continue;
+    if (!/^(all chapters?|(table of )?contents|chapter list|index|toc|(返回)?目[录錄])$/i.test(name)) continue;
     try {
       const url = new URL(a.getAttribute('href')!, base);
       if (url.origin === base.origin && url.pathname.replace(/\/+$/, '') !== base.pathname.replace(/\/+$/, '')) return url.href;
@@ -351,7 +384,7 @@ export function findContentsLink(html: string, pageUrl: string): string | undefi
 }
 
 /** Link words that lead to the next chapter. */
-const NEXT_LINK = /^(next( chapter)?|next ?[>»›→]+|[>»›→]+)$/i;
+const NEXT_LINK = /^(next( chapter)?|next ?[>»›→]+|[>»›→]+|下一[章页頁])$/i;
 
 /**
  * The next chapter's address, from the chapter's own "Next" or ">>" link, for sites whose contents page does not

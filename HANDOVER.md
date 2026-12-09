@@ -463,6 +463,14 @@ Installed on the phone as a web app and works offline once loaded. Your books, n
   site: a paragraph made only of previous / next / contents links is dropped; a short first line the title ends with
   ("Chapter 131") is dropped; a short Ko-fi / Patreon note at the start or end is dropped; a same-site link named "All
   Chapter" / "Table of Contents" is tried as the novel page.
+- **52书库 / 52shuku (2026-12-09, owner's ask):** `52shuku.net` is on the list (not in the launch build). The site cuts
+  a Chinese book into about 145 pages of ~2,000 characters; the book's page (`/<kind>/b/<id>.html`) lists them all as
+  第1页, 第2页…, and each page becomes one "chapter" in the app. Reader changes for every site: 第N页 counts as a
+  chapter name (so "开始阅读" gives way to "第1页"); Chinese page links (目录, 上一页, 下一页, 尾页, 上一章, 下一章) are
+  navigation, and 下一页 / 下一章 work with Read on; a closing line of links with a short label ("传送门：…") and a short
+  line holding a web address (the site's "bookmark us" note) are dropped from the end; keywords the site links inside
+  story sentences are never taken for a list of chapters; a heading inside the page's <header> is used as the title when
+  the tab title starts with it (the book is named "穿成偏执反派的娇气小玫瑰_虞星【完结】", not "…在线阅读_52书库").
 - **A Wandering Potato and "Read on" (2026-12-08, owner's ask):** `awanderingpotato.com` is on the list (not in the
   launch build). Its novel pages list only the first few chapters ("TOC: CH.1 | CH.2 | CH.3"); every later chapter is
   reached by the ">>" link on the chapter before it. So Add chapters now has **Read on by Next links**: from the
