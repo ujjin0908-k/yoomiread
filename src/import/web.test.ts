@@ -306,3 +306,41 @@ describe('a blog whose novel page lists only the first chapters (like awandering
     expect(findContentsLink(chapter, 'https://potato.example/2026/01/16/skeleton-ch-2/')).toBe('https://potato.example/2026/01/01/skeleton/');
   });
 });
+
+describe('a Chinese book site that splits a book into pages (like 52shuku.net)', () => {
+  const base = 'https://www.shuku.example/cs/b/abc';
+  const book = `<html><body><h1 class="article-title">某书_作者【完结】</h1><article><p>小说简介：</p><p>一个故事。</p>
+    <p><a class="blue" href="${base}_2.html">开始阅读</a> | <a href="/bookcase.html">阅读记录</a></p>
+    <ul>${Array.from({ length: 6 }, (_, i) => `<li><a href="${base}_${i + 2}.html">第${i + 1}页</a></li>`).join('')}</ul></article></body></html>`;
+  const story = Array.from({ length: 12 }, (_, i) => `<p>　　第${i + 1}句，故事在这里继续往下写，一直写到很长很长，读者看得很开心。</p>`).join('');
+  const page = `<html><body><h1 class="article-title">某书_作者【完结】(2)</h1><article>
+    <p>　　祁遇<a href="https://www.shuku.example/tuijian/chuanshu/">穿书</a>了，还穿成了书里偏执反派家的小玫瑰，这一天过得很奇怪。</p>
+    <p>　　1V1<a href="https://www.shuku.example/tuijian/tian/">甜宠文</a><a href="https://www.shuku.example/tuijian/sheng/">生子</a>！</p>
+    <p>　　第一章 <a href="https://www.shuku.example/tuijian/xitong/">系统</a></p>${story}
+    <div class="pagination2"><ul><a href="${base}.html">目录</a> <a href="${base}.html">上一页</a> <a href="${base}_3.html">下一页</a> <a href="${base}_145.html">尾页</a></ul></div>
+    <p>　　哦豁，小伙伴们如果觉得书库不错，记得收藏网址 https://www.shuku.example/ 或推荐给朋友哦~拜托啦 (>.<)</p>
+    <p>　　传送门：<a href="https://www.shuku.example/Top/">排行榜单</a> | <a href="https://www.shuku.example/zuozhe/1.html">作者</a></p>
+    </article></body></html>`;
+  it("takes the book's name from the heading in the page header", () => {
+    const html = `<html><head><title>某书_作者【完结】在线阅读_书库</title></head><body><header class="site"><h1>书库</h1></header>
+      <header class="article-header"><h1 class="article-title">某书_作者【完结】</h1></header>${book.replace(/<h1[^]*?<\/h1>/, '').replace(/^<html><body>|<\/body><\/html>$/g, '')}</body></html>`;
+    expect(extractChapter(html).title).toBe('某书_作者【完结】');
+  });
+  it('lists the pages by number, not as "开始阅读"', () => {
+    const links = extractChapterLinks(book, `${base}.html`);
+    expect(links.map((l) => l.title)).toEqual(['第1页', '第2页', '第3页', '第4页', '第5页', '第6页']);
+    expect(chapterNumber(links[2].title)).toBe(3);
+  });
+  it('does not take keyword links in the story for a list of chapters', () => {
+    expect(extractChapterLinks(page, `${base}_2.html`)).toEqual([]);
+  });
+  it("drops the page links, the site's bookmark line and the 传送门 line", () => {
+    const { text } = extractChapter(page);
+    expect(text.endsWith('读者看得很开心。')).toBe(true);
+    expect(text).not.toMatch(/下一页|收藏网址|传送门/);
+  });
+  it('finds the next page and the book page', () => {
+    expect(findNextLink(page, `${base}_2.html`)).toBe(`${base}_3.html`);
+    expect(findContentsLink(page, `${base}_2.html`)).toBe(`${base}.html`);
+  });
+});
