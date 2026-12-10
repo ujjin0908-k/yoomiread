@@ -216,6 +216,9 @@ Installed on the phone as a web app and works offline once loaded. Your books, n
   never replaced. "Import a guide file" also takes a gzipped guide (`.json.gz`, `guideFileText`). The Lord of
   Mysteries guide itself (736 entries, 300 wiki pictures, 616 links, 17 events, 9.7 MB) is kept in the private vault,
   not here: this repo and the site are public, and the pictures are official art. Its builder is next to it in the vault.
+  Refining it (2026-12-10, owner: some pictures "cut off strangely"): a guide entry may also list `replaces`, the SHA-1
+  (`pictureHash`) of pictures an earlier version of the guide gave. On import such a picture, and only such a picture,
+  is swapped for the new one, or removed when the entry has none now; a picture the owner chose never matches.
 - **Chapter titles in English (2026-11-21).** A chapter's translation now also returns its title in English
   (`===TITLE===` line, `splitReply`), saved as `Chapter.titleEn` and shown wherever a chapter is listed or read
   (`titleOf` in `src/logic.ts`; the reader shows it over the English view). "English titles" on a translated book's

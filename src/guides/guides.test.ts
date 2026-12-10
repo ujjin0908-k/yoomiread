@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { db } from '../db';
 import { mergeProfile } from '../translate/profiles';
 import type { Book, GlossaryEntry } from '../types';
-import { applyGuide, guideFileText, guideFor, parseGuide } from './index';
+import { applyGuide, guideFileText, guideFor, parseGuide, pictureHash } from './index';
 import { FOOLISH_GAME } from './foolish-game';
 
 const book = (title: string) => ({ id: 'b', title }) as Book;
@@ -116,5 +116,33 @@ describe('book guides', () => {
     const zipped = await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();
     expect(await guideFileText(new Blob([zipped]))).toBe(text);
     expect(await guideFileText(new Blob([text]))).toBe(text);
+  });
+
+  it('replaces a picture an earlier guide gave, and nothing else', async () => {
+    const old = { type: 'image/jpeg', bytes: new Uint8Array([1, 2, 3]).buffer };
+    const mine = { type: 'image/jpeg', bytes: new Uint8Array([9]).buffer };
+    await db.glossary.bulkAdd([
+      row({ id: 'a', english: 'Audrey Hall', picture: old }),
+      row({ id: 'k', english: 'Kalvetua', picture: old }),
+      row({ id: 'm', english: 'Melissa', picture: mine }),
+    ]);
+    const was = await pictureHash(old);
+    expect(was).toMatch(/^[0-9a-f]{40}$/);
+    const dot = 'data:image/png;base64,iVBORw0KGgo=';
+    await applyGuide(
+      'b',
+      parseGuide(
+        JSON.stringify({
+          entries: [
+            { english: 'Audrey Hall', kind: 'person', picture: dot, replaces: [was, 'not-a-hash'] },
+            { english: 'Kalvetua', kind: 'person', replaces: [was] },
+            { english: 'Melissa', kind: 'person', picture: dot, replaces: [was] },
+          ],
+        }),
+      ),
+    );
+    expect((await db.glossary.get('a'))?.picture?.type).toBe('image/png');
+    expect((await db.glossary.get('k'))?.picture).toBeUndefined();
+    expect(new Uint8Array((await db.glossary.get('m'))!.picture!.bytes)).toEqual(new Uint8Array([9]));
   });
 });

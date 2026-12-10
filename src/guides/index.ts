@@ -3,7 +3,7 @@ import { newId } from '../logic';
 import { features } from '../edition';
 import { isGenre } from '../genres';
 import { namesOf } from '../translate/profiles';
-import type { Picture } from '../picture';
+import { isPicture, type Picture } from '../picture';
 import type { Book, CharacterProfile, GlossaryEntry, GlossaryKind, ProfileFact, WorldEvent, WorldLink } from '../types';
 import type { Guide, GuideEntry, GuideEvent, GuideLink } from './types';
 
@@ -62,6 +62,12 @@ export function pictureFromData(data: string): Picture | undefined {
   return { type: m[1], bytes: bytes.buffer };
 }
 
+/** SHA-1 of a picture's bytes, in hex: how a guide recognises a picture an earlier version of it gave. */
+export async function pictureHash(picture: Picture): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-1', picture.bytes);
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 /** The text of a guide file, plain (.json) or gzipped (.json.gz): the first two bytes (1f 8b) tell which. */
 export async function guideFileText(file: Blob): Promise<string> {
   const bytes = new Uint8Array(await file.arrayBuffer());
@@ -101,6 +107,7 @@ export function parseGuide(text: string): Guide {
       look: typeof e.look === 'string' ? e.look.trim() || undefined : undefined,
       within: typeof e.within === 'string' ? e.within.trim() || undefined : undefined,
       picture: typeof e.picture === 'string' && e.picture.length <= PICTURE_MAX && PICTURE.test(e.picture) ? e.picture : undefined,
+      replaces: strings(e.replaces)?.filter((h) => /^[0-9a-f]{40}$/.test(h)),
     }));
   const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
   const chapter = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) && v > 0 ? v : undefined);
@@ -121,6 +128,17 @@ export function parseGuide(text: string): Guide {
     links: links.length ? links : undefined,
     events: events.length ? events : undefined,
   };
+}
+
+/**
+ * The picture change for an entry already in the glossary: the guide's picture when it has none, or when its picture
+ * is one an earlier version of the guide gave (`replaces`); removed when the guide no longer has one. Else no change.
+ */
+async function guidePicture(match: GlossaryEntry, e: GuideEntry): Promise<Partial<GlossaryEntry>> {
+  if (!match.picture) return e.picture ? { picture: pictureFromData(e.picture) } : {};
+  if (!e.replaces?.length || !isPicture(match.picture)) return {};
+  if (!e.replaces.includes(await pictureHash(match.picture))) return {};
+  return { picture: e.picture ? pictureFromData(e.picture) : undefined };
 }
 
 /** Adds lines from the guide that are not there yet. Guide lines are kept by later updates, like the owner's own. */
@@ -183,7 +201,7 @@ export async function applyGuide(bookId: string, guide: Guide, now = Date.now())
         look: match.look || e.look,
         gender: match.gender ?? (e.kind === 'person' ? e.gender : undefined),
         role: match.role ?? e.role,
-        ...(!match.picture && e.picture ? { picture: pictureFromData(e.picture) } : {}),
+        ...(await guidePicture(match, e)),
         kind: e.kind,
         status: 'ok',
         profile: profileFrom(match.profile),
