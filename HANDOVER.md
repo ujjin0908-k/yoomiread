@@ -209,6 +209,13 @@ Installed on the phone as a web app and works offline once loaded. Your books, n
     "Making the voice", too slow to make speech live. ElevenLabs was discussed: its free plan covers less than one
     chapter a month, so it would need a paid plan.
 
+- **Guide files with pictures (2026-12-10, owner's ask: a Lord of Mysteries world glossary built from the fandom
+  wiki, ready-made so the app spends no tokens):** a guide entry may carry `picture`, a data address
+  (`data:image/jpeg;base64,…`, at most 4 MB of text; anything else is dropped). It is saved as the entry's picture
+  (`pictureFromData`) on new entries, and on existing ones only when they have none, so a picture the owner chose is
+  never replaced. "Import a guide file" also takes a gzipped guide (`.json.gz`, `guideFileText`). The Lord of
+  Mysteries guide itself (736 entries, 300 wiki pictures, 616 links, 17 events, 9.7 MB) is kept in the private vault,
+  not here: this repo and the site are public, and the pictures are official art. Its builder is next to it in the vault.
 - **Chapter titles in English (2026-11-21).** A chapter's translation now also returns its title in English
   (`===TITLE===` line, `splitReply`), saved as `Chapter.titleEn` and shown wherever a chapter is listed or read
   (`titleOf` in `src/logic.ts`; the reader shows it over the English view). "English titles" on a translated book's

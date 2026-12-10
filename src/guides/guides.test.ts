@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { db } from '../db';
 import { mergeProfile } from '../translate/profiles';
 import type { Book, GlossaryEntry } from '../types';
-import { applyGuide, guideFor, parseGuide } from './index';
+import { applyGuide, guideFileText, guideFor, parseGuide } from './index';
 import { FOOLISH_GAME } from './foolish-game';
 
 const book = (title: string) => ({ id: 'b', title }) as Book;
@@ -86,5 +86,35 @@ describe('book guides', () => {
   it('says plainly when a file is not a guide', () => {
     expect(() => parseGuide('hello')).toThrow(/not JSON/);
     expect(() => parseGuide('{"x": 1}')).toThrow(/entries/);
+  });
+
+  it('saves a guide picture on a new entry, and never replaces a picture already there', async () => {
+    const dot = 'data:image/png;base64,iVBORw0KGgo=';
+    await db.glossary.add(row({ id: 'mine', english: 'Backlund', kind: 'place', picture: { type: 'image/jpeg', bytes: new Uint8Array([7]).buffer } }));
+    const guide = parseGuide(
+      JSON.stringify({
+        entries: [
+          { english: 'Backlund', kind: 'place', picture: dot },
+          { english: 'Tingen', kind: 'place', picture: dot },
+          { english: 'Bad', kind: 'place', picture: 'https://example.com/x.png' },
+        ],
+      }),
+    );
+    expect(guide.entries[2].picture).toBeUndefined();
+    await applyGuide('b', guide);
+    const all = await db.glossary.toArray();
+    const mine = all.find((g) => g.english === 'Backlund')!;
+    expect(new Uint8Array(mine.picture!.bytes)).toEqual(new Uint8Array([7]));
+    const tingen = all.find((g) => g.english === 'Tingen')!;
+    expect(tingen.picture?.type).toBe('image/png');
+    expect(new Uint8Array(tingen.picture!.bytes).slice(0, 4)).toEqual(new Uint8Array([0x89, 0x50, 0x4e, 0x47]));
+    expect(all.find((g) => g.english === 'Bad')?.picture).toBeUndefined();
+  });
+
+  it('reads a gzipped guide file as well as a plain one', async () => {
+    const text = JSON.stringify({ entries: [{ english: 'Klein Moretti', kind: 'person' }] });
+    const zipped = await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();
+    expect(await guideFileText(new Blob([zipped]))).toBe(text);
+    expect(await guideFileText(new Blob([text]))).toBe(text);
   });
 });

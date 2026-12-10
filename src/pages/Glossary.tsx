@@ -1,7 +1,7 @@
 import { ANY_SOURCE, htmlLangOfText } from '../languages';
 import { picturePrompt } from '../art';
 import { genreOf, kindLabel, kindsShown } from '../genres';
-import { applyGuide, guideFor, guideInfo, parseGuide, type Guide } from '../guides';
+import { applyGuide, guideFileText, guideFor, guideInfo, parseGuide, type Guide } from '../guides';
 import { chapterBefore } from '../trail';
 import { Check, Copy, ImagePlus, Lock, Plus, Sparkles, Trash2, Unlock } from 'lucide-react';
 import { useRef, useState } from 'react';
@@ -288,17 +288,17 @@ function GuideBox({ book }: { book: Book }) {
         </button>
       )}
       <button type="button" className="link small" disabled={busy} onClick={() => file.current?.click()}>
-        Import a guide file (.json)
+        Import a guide file (.json or .json.gz)
       </button>
       <input
         ref={file}
         type="file"
-        accept="application/json,.json"
+        accept="application/json,.json,application/gzip,.gz"
         hidden
         onChange={(e) => {
           const f = e.target.files?.[0];
           e.target.value = '';
-          if (f) void fill(async () => parseGuide(await f.text()));
+          if (f) void fill(async () => parseGuide(await guideFileText(f)));
         }}
       />
       {result && (
