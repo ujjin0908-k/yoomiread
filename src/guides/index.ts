@@ -3,6 +3,7 @@ import { newId } from '../logic';
 import { features } from '../edition';
 import { isGenre } from '../genres';
 import { namesOf } from '../translate/profiles';
+import type { Picture } from '../picture';
 import type { Book, CharacterProfile, GlossaryEntry, GlossaryKind, ProfileFact, WorldEvent, WorldLink } from '../types';
 import type { Guide, GuideEntry, GuideEvent, GuideLink } from './types';
 
@@ -47,6 +48,31 @@ export function guideInfo(book: Book): { blurb: string; spoilers: boolean } | un
 const KINDS: GlossaryKind[] = ['person', 'place', 'god', 'group', 'term'];
 const squash = (s: string) => s.toLowerCase().replace(/[“”"'‘’「」『』]/g, '').replace(/\s+/g, ' ').trim();
 
+const PICTURE = /^data:(image\/(?:jpeg|png|webp|gif));base64,([A-Za-z0-9+/]+={0,2})$/;
+/** Pictures bigger than this (as text) are left out of a guide file. */
+const PICTURE_MAX = 4_000_000;
+
+/** A guide picture (a data address) as it is saved on the phone. */
+export function pictureFromData(data: string): Picture | undefined {
+  const m = PICTURE.exec(data);
+  if (!m) return undefined;
+  const raw = atob(m[2]);
+  const bytes = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+  return { type: m[1], bytes: bytes.buffer };
+}
+
+/** The text of a guide file, plain (.json) or gzipped (.json.gz): the first two bytes (1f 8b) tell which. */
+export async function guideFileText(file: Blob): Promise<string> {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (bytes[0] !== 0x1f || bytes[1] !== 0x8b) return new TextDecoder().decode(bytes);
+  try {
+    return await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+  } catch {
+    throw new Error('That file looks gzipped but could not be unpacked.');
+  }
+}
+
 /** Reads a guide file. Throws with a plain message when it is not one. */
 export function parseGuide(text: string): Guide {
   let raw: unknown;
@@ -74,6 +100,7 @@ export function parseGuide(text: string): Guide {
       status: strings(e.status),
       look: typeof e.look === 'string' ? e.look.trim() || undefined : undefined,
       within: typeof e.within === 'string' ? e.within.trim() || undefined : undefined,
+      picture: typeof e.picture === 'string' && e.picture.length <= PICTURE_MAX && PICTURE.test(e.picture) ? e.picture : undefined,
     }));
   const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
   const chapter = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) && v > 0 ? v : undefined);
@@ -156,6 +183,7 @@ export async function applyGuide(bookId: string, guide: Guide, now = Date.now())
         look: match.look || e.look,
         gender: match.gender ?? (e.kind === 'person' ? e.gender : undefined),
         role: match.role ?? e.role,
+        ...(!match.picture && e.picture ? { picture: pictureFromData(e.picture) } : {}),
         kind: e.kind,
         status: 'ok',
         profile: profileFrom(match.profile),
@@ -176,6 +204,7 @@ export async function applyGuide(bookId: string, guide: Guide, now = Date.now())
         role: e.kind === 'person' ? (e.role ?? 'side') : undefined,
         note: e.note,
         look: e.look,
+        picture: e.picture ? pictureFromData(e.picture) : undefined,
         profile: profileFrom(undefined),
         locked: false,
         status: 'ok',

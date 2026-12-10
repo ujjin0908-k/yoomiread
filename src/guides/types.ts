@@ -18,6 +18,8 @@ export interface GuideEntry {
   look?: string;
   /** Places only: the English name of the place this one is inside. */
   within?: string;
+  /** A picture as a data address (data:image/jpeg;base64,…). Used only when the entry has no picture yet. */
+  picture?: string;
 }
 
 /** The Living Book: a link between two names of the guide, by English name (or any other name). */
