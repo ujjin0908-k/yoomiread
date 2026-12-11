@@ -24,6 +24,6 @@ export const LINK_SITES: LinkSite[] = [
   { name: 'Lazy Girl Translations', host: 'lazygirltranslations.com', note: 'Chapters and contents pages' },
   { name: 'A Wandering Potato', host: 'awanderingpotato.com', note: 'Chapters; novel pages list only the first few, so use Read on for the rest' },
   { name: '52书库 (52shuku)', host: '52shuku.net', note: "Chinese; a book's page lists all its pages (第1页, 第2页…)" },
-  { name: 'Dummy Novels', host: 'dummynovels.com', note: 'Untested: it may block the reader with a bot check; paste the text if it fails' },
+  { name: 'Dummy Novels', host: 'dummynovels.com', note: 'Cannot be read from a link (its bot check blocks the reader); paste the text, or save an ePub and use From a file' },
   { name: 'RIDI', host: 'ridibooks.com', note: 'Usually blocked by a bot check; paste the text if it fails' },
 ];
