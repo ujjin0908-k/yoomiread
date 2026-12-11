@@ -27,6 +27,11 @@ export function pictureBlob(picture: Picture | Blob | undefined): Blob | undefin
   return isPicture(picture) ? new Blob([picture.bytes], { type: picture.type }) : undefined;
 }
 
+/** The size in bytes of a picture (an old Blob or bytes), to tell one picture from another cheaply. */
+export function pictureSize(picture: Picture | Blob): number {
+  return picture instanceof Blob ? picture.size : isPicture(picture) ? picture.bytes.byteLength : 0;
+}
+
 /** A picture address for showing a picture. With a `key` the address lasts across pages (see useObjectUrl). */
 export function usePictureUrl(picture: Picture | Blob | undefined, key?: string): string | undefined {
   const blob = useMemo(() => pictureBlob(picture), [picture]);

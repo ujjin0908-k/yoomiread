@@ -219,6 +219,15 @@ Installed on the phone as a web app and works offline once loaded. Your books, n
   Refining it (2026-12-10, owner: some pictures "cut off strangely"): a guide entry may also list `replaces`, the SHA-1
   (`pictureHash`) of pictures an earlier version of the guide gave. On import such a picture, and only such a picture,
   is swapped for the new one, or removed when the entry has none now; a picture the owner chose never matches.
+- **Looks over the story (2026-12-11, owner: "for Klein we should have different pics for each arc").** A glossary
+  entry can hold `stages`: pictures that take over from a chapter on (`{from, label, picture, guide?}`, src/stages.ts).
+  Every face shows the one for its line: the reader the open chapter (ChapterPage), the cast and character card the
+  reading line (`Face`/`Avatar` take `line`), the world through `worldAt`. The character page has a "Looks over the
+  story" box: looks past the reading line are counted, not shown; the owner adds one with a chapter, a name and a
+  picture, and "Change" on the card replaces the look showing. Guide files carry `stages` too; a newer guide replaces
+  the stages an earlier one gave (`guide: true`) and keeps the owner's. Backups and sync keep their pictures
+  (`glossaryForFile` / `glossaryFromFile`, `encodeRow`). The Lord of Mysteries guide gives Klein seven, one per arc
+  (official art from the wiki, chapters from its volume pages; Merlin Hermes from 1290, where the name first shows).
 - **Chapter titles in English (2026-11-21).** A chapter's translation now also returns its title in English
   (`===TITLE===` line, `splitReply`), saved as `Chapter.titleEn` and shown wherever a chapter is listed or read
   (`titleOf` in `src/logic.ts`; the reader shows it over the English view). "English titles" on a translated book's

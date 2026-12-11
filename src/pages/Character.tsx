@@ -7,13 +7,15 @@ import { NeedAI, Sheet, TopBar, Working } from '../components';
 import { db } from '../db';
 import { useLive } from '../hooks';
 import { shrinkImage } from '../images';
-import { toPicture } from '../picture';
+import { toPicture, usePictureUrl } from '../picture';
+import { stageAt, tidyStages } from '../stages';
+import { readingLine } from '../world/visible';
 import { isRead, needsTranslation } from '../logic';
 import { chaptersToRead, chaptersToSearch, planCost, planReading, readingTexts, searchCost, searchedTo, searchKinds, searchPlan, searchStory, updateProfiles, type UpdateResult } from '../translate/profiles';
 import { genreOf, kindLabel } from '../genres';
 import { formatCost } from '../translate/prompt';
 import { aiReady, loadSettings, modelFor } from '../translate/run';
-import type { Book, Chapter, CharacterProfile, GlossaryEntry, ProfileFact, TranslateSettings } from '../types';
+import type { Book, Chapter, CharacterProfile, GlossaryEntry, PictureStage, ProfileFact, TranslateSettings } from '../types';
 import { EntrySheet, Face } from './Glossary';
 
 const PRONOUN: Record<string, { label: string; subject: string; possessive: string }> = {
@@ -97,6 +99,7 @@ export function CharacterPage({ id }: { id: string }) {
   const words = PRONOUN[entry.gender ?? 'they'];
   const fresh = chaptersToRead(chapters, entry);
   const readTo = chapters.filter(isRead).reduce((n, c) => Math.max(n, c.number), 0);
+  const line = readingLine(book, chapters);
   const running = !!status;
   const keyMissing = estimate.settings && !aiReady(estimate.settings);
 
@@ -151,7 +154,7 @@ export function CharacterPage({ id }: { id: string }) {
           <div className="char-card">
             <span className="foil" aria-hidden="true" />
             <span className="char-card-in">
-              <Face entry={entry} className="char-face" />
+              <Face entry={entry} className="char-face" line={line} />
               <span className="char-shine" aria-hidden="true" />
               <label className="char-pic">
                 <ImagePlus size={13} /> {entry.picture ? 'Change' : 'Add a picture'}
@@ -162,7 +165,12 @@ export function CharacterPage({ id }: { id: string }) {
                   onChange={async (e) => {
                     const f = e.target.files?.[0];
                     e.target.value = '';
-                    if (f) await save({ picture: await toPicture(await shrinkImage(f, 480)) });
+                    if (!f) return;
+                    const picture = await toPicture(await shrinkImage(f, 480));
+                    // A look is showing for this chapter: the new picture replaces that look, and is the owner's now.
+                    const active = stageAt(entry, line);
+                    if (active) await save({ stages: (entry.stages ?? []).map((s) => (s.from === active.from ? { from: s.from, label: s.label, picture } : s)) });
+                    else await save({ picture });
                   }}
                 />
               </label>
@@ -230,6 +238,7 @@ export function CharacterPage({ id }: { id: string }) {
           </section>
         ) : null}
 
+        <StagesBox entry={entry} line={line} onSave={(stages) => save({ stages })} />
         {entry.look && <LookBox entry={entry} />}
 
         {!p && (
@@ -542,3 +551,71 @@ export function NewPeopleSearch({ book, chapters, known }: { book: Book; chapter
 }
 
 
+
+/**
+ * A character's look over the story: a picture from a chapter on (src/stages.ts). Looks past my reading line are
+ * counted, not shown, so a later disguise is no spoiler.
+ */
+function StagesBox({ entry, line, onSave }: { entry: GlossaryEntry; line: number; onSave: (stages: PictureStage[] | undefined) => void }) {
+  const stages = tidyStages(entry.stages ?? []);
+  const [from, setFrom] = useState('');
+  const [label, setLabel] = useState('');
+  const seen = stages.filter((s) => s.from <= line);
+  const later = stages.length - seen.length;
+  const at = Math.floor(Number(from));
+  const save = (next: PictureStage[]) => onSave(next.length ? tidyStages(next) : undefined);
+  return (
+    <details className="look-box stages-box" open={stages.length > 0 || undefined}>
+      <summary>Looks over the story</summary>
+      <p className="muted small">A picture from a chapter on, for a new look or a disguise. The cast and the reader show the one for where you are.</p>
+      {seen.length > 0 && (
+        <ul className="stages">
+          {seen.map((s) => (
+            <li key={s.from}>
+              <StageThumb stage={s} />
+              <span>
+                <strong>{s.label || 'New look'}</strong>
+                <span className="muted small">From Ch. {s.from}</span>
+              </span>
+              <button type="button" className="round-btn plain" aria-label={`Remove the look from chapter ${s.from}`} onClick={() => save(stages.filter((x) => x !== s))}>
+                <X size={15} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {later > 0 && (
+        <p className="small">
+          {later} more {later === 1 ? 'look' : 'looks'} from later chapters, hidden until you get there.
+        </p>
+      )}
+      <div className="stage-add">
+        <input type="number" inputMode="numeric" min={1} placeholder="From Ch." value={from} onChange={(e) => setFrom(e.target.value)} aria-label="From chapter" />
+        <input type="text" placeholder="Name it (optional)" value={label} onChange={(e) => setLabel(e.target.value)} aria-label="Name of the look" />
+        <label className={`pill-btn small ${at >= 1 ? '' : 'disabled'}`} aria-disabled={at < 1}>
+          <ImagePlus size={14} /> Add picture
+          <input
+            type="file"
+            accept="image/*"
+            hidden
+            disabled={at < 1}
+            onChange={async (e) => {
+              const f = e.target.files?.[0];
+              e.target.value = '';
+              if (!f || at < 1) return;
+              const picture = await toPicture(await shrinkImage(f, 480));
+              save([...stages, { from: at, label: label.trim() || undefined, picture }]);
+              setFrom('');
+              setLabel('');
+            }}
+          />
+        </label>
+      </div>
+    </details>
+  );
+}
+
+function StageThumb({ stage }: { stage: PictureStage }) {
+  const url = usePictureUrl(stage.picture);
+  return url ? <img className="stage-thumb" src={url} alt="" /> : <span className="stage-thumb" />;
+}

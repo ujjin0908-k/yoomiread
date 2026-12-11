@@ -79,6 +79,12 @@ export async function encodeRow(row: Record<string, unknown>): Promise<Record<st
   if (isPicture(out.picture)) out.picture = { dataUrl: await pictureToDataUrl(out.picture) };
   const backdrop = out.backdrop as { picture?: unknown; cover?: number } | undefined;
   if (backdrop && isPicture(backdrop.picture)) out.backdrop = { ...backdrop, picture: { dataUrl: await pictureToDataUrl(backdrop.picture) } };
+  // A character's looks over the story (src/stages.ts).
+  if (Array.isArray(out.stages)) {
+    out.stages = await Promise.all(
+      (out.stages as { picture?: unknown }[]).map(async (s) => (isPicture(s.picture) ? { ...s, picture: { dataUrl: await pictureToDataUrl(s.picture) } } : s)),
+    );
+  }
   return out;
 }
 
@@ -93,6 +99,10 @@ export function decodeRow(data: Record<string, unknown>): Record<string, unknown
   if (backdrop?.picture) {
     const picture = back(backdrop.picture);
     out.backdrop = picture ? { ...backdrop, picture } : undefined;
+  }
+  if (Array.isArray(out.stages)) {
+    const stages = (out.stages as { picture?: unknown }[]).map((s) => ({ ...s, picture: back(s.picture) })).filter((s) => s.picture);
+    out.stages = stages.length ? stages : undefined;
   }
   for (const k of Object.keys(out)) if (out[k] === undefined) delete out[k];
   return out;

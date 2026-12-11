@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { pictureBlob } from '../picture';
+import { pictureBlob, pictureSize } from '../picture';
 import type { GlossaryEntry, GlossaryKind } from '../types';
 import type { Tone } from './graph';
 
@@ -115,7 +115,8 @@ export function useFaces(entries: GlossaryEntry[], onReady: () => void): Map<str
   const faces = useRef(new Map<string, HTMLImageElement>());
   const ready = useRef(onReady);
   ready.current = onReady;
-  const key = entries.map((e) => `${e.id}:${e.picture ? e.updatedAt : ''}`).join('|');
+  // The picture can change with the chapter (src/stages.ts), not only when the entry is saved.
+  const key = entries.map((e) => `${e.id}:${e.picture ? `${e.updatedAt}:${pictureSize(e.picture)}` : ''}`).join('|');
   useEffect(() => {
     const urls: string[] = [];
     // The same map throughout, so a canvas that holds on to it sees pictures as they arrive.

@@ -29,6 +29,24 @@ export async function pictureToDataUrl(picture: Picture | Blob | undefined): Pro
   }
 }
 
+/** A glossary entry as written in a backup file or a sync row: its pictures (and its looks' pictures) as data URLs. */
+export async function glossaryForFile(g: GlossaryEntry): Promise<NonNullable<Backup['glossary']>[number]> {
+  const stages = g.stages?.length
+    ? (await Promise.all(g.stages.map(async (s) => ({ ...s, picture: await pictureToDataUrl(s.picture) })))).filter(
+        (s): s is typeof s & { picture: string } => !!s.picture,
+      )
+    : undefined;
+  return { ...g, picture: await pictureToDataUrl(g.picture), stages: stages?.length ? stages : undefined };
+}
+
+/** The opposite of `glossaryForFile`. */
+export function glossaryFromFile(g: NonNullable<Backup['glossary']>[number]): GlossaryEntry {
+  const stages = Array.isArray(g.stages)
+    ? g.stages.filter((s) => typeof s?.picture === 'string' && Number.isFinite(s.from)).map((s) => ({ ...s, picture: dataUrlToPicture(s.picture) }))
+    : undefined;
+  return { ...g, picture: g.picture ? dataUrlToPicture(g.picture) : undefined, stages: stages?.length ? stages : undefined };
+}
+
 export async function makeBackup(data: LibraryData, now = Date.now()): Promise<Backup> {
   const books = await Promise.all(
     data.books.map(async (b) => ({
@@ -38,7 +56,7 @@ export async function makeBackup(data: LibraryData, now = Date.now()): Promise<B
     })),
   );
   const glossary = await Promise.all(
-    data.glossary.map(async (g) => ({ ...g, picture: await pictureToDataUrl(g.picture) })),
+    data.glossary.map(glossaryForFile),
   );
   return {
     app: 'yoomiread',
@@ -84,7 +102,7 @@ export function parseBackup(raw: string): LibraryData {
     sessions: (b.sessions ?? []).filter((s) => bookIds.has(s.bookId)),
     glossary: (b.glossary ?? [])
       .filter((g) => bookIds.has(g.bookId))
-      .map((g): GlossaryEntry => ({ ...g, picture: g.picture ? dataUrlToPicture(g.picture) : undefined })),
+      .map(glossaryFromFile),
     worldLinks: (Array.isArray(b.worldLinks) ? b.worldLinks : []).filter((l) => bookIds.has(l.bookId)),
     worldEvents: (Array.isArray(b.worldEvents) ? b.worldEvents : []).filter((e) => bookIds.has(e.bookId)),
   };

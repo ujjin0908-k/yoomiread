@@ -1,4 +1,5 @@
 import { isRead } from '../logic';
+import { pictureAt } from '../stages';
 import type { Book, Chapter, GlossaryEntry, Note, ProfileFact, WorldEvent, WorldLink } from '../types';
 
 /**
@@ -95,7 +96,8 @@ export function worldAt(
       // A note, other names and a picture description carry no chapter and can give a twist away
       // ("Mother Tree of Fear"), so they show only with spoilers on.
       const hidden = o.spoilers ? {} : { note: undefined, aliases: undefined, look: undefined };
-      return { ...g, ...hidden, profile, firstChapter: data.firstSeen.get(g.id) };
+      // A character's look for the part of the story at the line (src/stages.ts).
+      return { ...g, ...hidden, picture: pictureAt(g, o.line), profile, firstChapter: data.firstSeen.get(g.id) };
     });
   const shown = new Set(entries.map((g) => g.id));
 

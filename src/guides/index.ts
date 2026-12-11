@@ -4,7 +4,8 @@ import { features } from '../edition';
 import { isGenre } from '../genres';
 import { namesOf } from '../translate/profiles';
 import { isPicture, type Picture } from '../picture';
-import type { Book, CharacterProfile, GlossaryEntry, GlossaryKind, ProfileFact, WorldEvent, WorldLink } from '../types';
+import { tidyStages } from '../stages';
+import type { Book, CharacterProfile, GlossaryEntry, GlossaryKind, PictureStage, ProfileFact, WorldEvent, WorldLink } from '../types';
 import type { Guide, GuideEntry, GuideEvent, GuideLink } from './types';
 
 export type { Guide, GuideEntry, GuideEvent, GuideLink } from './types';
@@ -80,6 +81,30 @@ export async function guideFileText(file: Blob): Promise<string> {
 }
 
 /** Reads a guide file. Throws with a plain message when it is not one. */
+/** A guide entry's looks over the story: each with a first chapter and a picture, at most 20. */
+function guideStages(v: unknown): GuideEntry['stages'] {
+  if (!Array.isArray(v)) return undefined;
+  const list = v
+    .map((s) => s as { from?: unknown; label?: unknown; picture?: unknown })
+    .filter((s) => typeof s?.from === 'number' && Number.isInteger(s.from) && s.from > 0)
+    .filter((s) => typeof s.picture === 'string' && s.picture.length <= PICTURE_MAX && PICTURE.test(s.picture))
+    .slice(0, 20)
+    .map((s) => ({ from: s.from as number, label: typeof s.label === 'string' ? s.label.trim() || undefined : undefined, picture: s.picture as string }));
+  return list.length ? list : undefined;
+}
+
+/** The guide's stages as saved, in place of the ones an earlier guide gave; the owner's own stages are kept. */
+function withGuideStages(old: PictureStage[] | undefined, e: GuideEntry): PictureStage[] | undefined {
+  const mine = (old ?? []).filter((s) => !s.guide);
+  const given = (e.stages ?? []).flatMap((s) => {
+    const picture = pictureFromData(s.picture);
+    return picture ? [{ from: s.from, label: s.label, picture, guide: true as const }] : [];
+  });
+  // Where the owner has a look of their own for a chapter, theirs wins.
+  const next = tidyStages([...given, ...mine]);
+  return next.length ? next : undefined;
+}
+
 export function parseGuide(text: string): Guide {
   let raw: unknown;
   try {
@@ -108,6 +133,7 @@ export function parseGuide(text: string): Guide {
       within: typeof e.within === 'string' ? e.within.trim() || undefined : undefined,
       picture: typeof e.picture === 'string' && e.picture.length <= PICTURE_MAX && PICTURE.test(e.picture) ? e.picture : undefined,
       replaces: strings(e.replaces)?.filter((h) => /^[0-9a-f]{40}$/.test(h)),
+      stages: guideStages(e.stages),
     }));
   const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
   const chapter = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) && v > 0 ? v : undefined);
@@ -202,6 +228,7 @@ export async function applyGuide(bookId: string, guide: Guide, now = Date.now())
         gender: match.gender ?? (e.kind === 'person' ? e.gender : undefined),
         role: match.role ?? e.role,
         ...(await guidePicture(match, e)),
+        ...(e.stages || match.stages?.some((s) => s.guide) ? { stages: withGuideStages(match.stages, e) } : {}),
         kind: e.kind,
         status: 'ok',
         profile: profileFrom(match.profile),
@@ -223,6 +250,7 @@ export async function applyGuide(bookId: string, guide: Guide, now = Date.now())
         note: e.note,
         look: e.look,
         picture: e.picture ? pictureFromData(e.picture) : undefined,
+        stages: withGuideStages(undefined, e),
         profile: profileFrom(undefined),
         locked: false,
         status: 'ok',

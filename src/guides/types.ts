@@ -25,6 +25,11 @@ export interface GuideEntry {
    * picture is replaced by `picture`, or removed when the guide has none. A picture the owner chose never matches.
    */
   replaces?: string[];
+  /**
+   * People: a picture from a chapter on (a new look or a disguise), shown from that chapter (src/stages.ts). A newer
+   * guide replaces the stages an earlier one gave; the owner's own are kept.
+   */
+  stages?: { from: number; label?: string; picture: string }[];
 }
 
 /** The Living Book: a link between two names of the guide, by English name (or any other name). */
