@@ -472,6 +472,9 @@ export function failedReadReason(url: string): string | undefined {
   } catch {
     return undefined;
   }
+  if (host === 'dummynovels.com' || host.endsWith('.dummynovels.com')) {
+    return "Dummy Novels didn't let YoomiRead read that page: its bot check turns the reader away. Open the chapter in Safari, copy its text and paste it instead: \"+ Chapter\" on the book's page, or \"Paste a chapter\" for a new book.";
+  }
   if (host === 'ridibooks.com' || host.endsWith('.ridibooks.com')) {
     return "RIDI didn't let YoomiRead read that page: it puts a bot check in front of its pages, and chapters open in RIDI's own reader, usually after buying. Copy the chapter text in RIDI and paste it instead: \"Paste a chapter\" for a new book, or \"+ Chapter\" on a book's page.";
   }
