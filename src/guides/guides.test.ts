@@ -145,4 +145,37 @@ describe('book guides', () => {
     expect((await db.glossary.get('k'))?.picture).toBeUndefined();
     expect(new Uint8Array((await db.glossary.get('m'))!.picture!.bytes)).toEqual(new Uint8Array([9]));
   });
+
+  it("gives a character looks over the story, replacing an earlier guide's but never the owner's", async () => {
+    const dot = 'data:image/png;base64,iVBORw0KGgo=';
+    const mine = { from: 214, label: 'My Sherlock', picture: { type: 'image/jpeg', bytes: new Uint8Array([5]).buffer } };
+    const old = { from: 100, label: 'Old guide look', picture: { type: 'image/jpeg', bytes: new Uint8Array([6]).buffer }, guide: true };
+    await db.glossary.add(row({ id: 'k', english: 'Klein Moretti', stages: [mine, old] }));
+    const guide = parseGuide(
+      JSON.stringify({
+        entries: [
+          {
+            english: 'Klein Moretti',
+            kind: 'person',
+            stages: [
+              { from: 214, label: 'Sherlock Moriarty', picture: dot },
+              { from: 483, label: 'Gehrman Sparrow', picture: dot },
+              { from: 0, picture: dot },
+              { from: 900, picture: 'https://example.com/x.png' },
+            ],
+          },
+          { english: 'Audrey Hall', kind: 'person', stages: [{ from: 50, picture: dot }] },
+        ],
+      }),
+    );
+    expect(guide.entries[0].stages?.map((s) => s.from)).toEqual([214, 483]);
+    await applyGuide('b', guide);
+    const k = (await db.glossary.get('k'))!;
+    expect(k.stages?.map((s) => [s.from, s.label, !!s.guide])).toEqual([
+      [214, 'My Sherlock', false],
+      [483, 'Gehrman Sparrow', true],
+    ]);
+    const audrey = (await db.glossary.toArray()).find((g) => g.english === 'Audrey Hall')!;
+    expect(audrey.stages?.[0].picture.type).toBe('image/png');
+  });
 });

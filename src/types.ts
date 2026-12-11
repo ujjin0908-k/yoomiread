@@ -183,6 +183,15 @@ export interface CharacterProfile {
   updatedAt?: number;
 }
 
+/** A picture an entry has from one chapter on ("Sherlock Moriarty" from Ch. 214). */
+export interface PictureStage {
+  from: number;
+  label?: string;
+  picture: Picture;
+  /** From a book guide: a newer guide replaces it; the owner's own stages are kept. */
+  guide?: boolean;
+}
+
 /** One name or term in a book's glossary, so translations stay consistent. */
 export interface GlossaryEntry {
   id: string;
@@ -200,6 +209,11 @@ export interface GlossaryEntry {
   status: 'ok' | 'review';
   /** Optional face for the reader (small JPEG). */
   picture?: Picture;
+  /**
+   * Pictures that take over from a chapter on: a character's look in each arc (src/stages.ts). The newest one at or
+   * before the reading line is shown; `picture` is shown before the first.
+   */
+  stages?: PictureStage[];
   /** People only: a main or a side character. Not set counts as side. */
   role?: 'main' | 'side';
   /** Other names the same character goes by ("Little Song", "the boss"), used to find their scenes. */
@@ -308,7 +322,7 @@ export interface Backup {
   chapters: BackupChapter[];
   notes: Note[];
   sessions?: Session[];
-  glossary?: (Omit<GlossaryEntry, 'picture'> & { picture?: string })[];
+  glossary?: (Omit<GlossaryEntry, 'picture' | 'stages'> & { picture?: string; stages?: (Omit<PictureStage, 'picture'> & { picture: string })[] })[];
   /** The Living Book (version 4 and later). */
   worldLinks?: WorldLink[];
   worldEvents?: WorldEvent[];

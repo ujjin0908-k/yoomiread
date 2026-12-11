@@ -17,6 +17,7 @@ import { FixLine } from './FixLine';
 import { ReadAloudBar, usePlayer } from '../speech/ReadAloud';
 import { loadReadAloud, notice as readAloudNotice, startReading, stop as stopReading, wantNext } from '../speech/player';
 import { scenesFor } from '../scenes';
+import { atLine, pictureAt } from '../stages';
 import { glossaryFor } from '../glossaryMatch';
 import { Mascot } from '../mascot/Mascot';
 import { BuddyChapter } from '../buddy/BuddyChapter';
@@ -191,7 +192,11 @@ export function ChapterPage({ id }: { id: string }) {
   // long as the counts match (one paragraph of the original becomes one of the translation).
   const labels = translation?.speakers?.length === shownParas.length ? translation.speakers : undefined;
   const speakerIds = labels ? fromLabels(labels, speakers, book?.narrator, followed) : followed;
-  const faces = speakerIds.map((sid) => people.find((g) => g.id === sid && g.picture));
+  // Each face is the look the character has in this chapter (src/stages.ts).
+  const faces = speakerIds.map((sid) => {
+    const g = people.find((p) => p.id === sid);
+    return g && pictureAt(g, chapter.number) ? atLine(g, chapter.number) : undefined;
+  });
   const comments = (notes ?? []).filter((n) => n.kind === 'chapter');
   // A name in the glossary was selected: the bar offers its short explanation instead of the dictionary.
   const known = pending ? glossaryFor(pending.quote, (glossary ?? []).filter((g) => g.status === 'ok')) : undefined;

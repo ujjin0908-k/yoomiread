@@ -3,6 +3,8 @@ import { picturePrompt } from '../art';
 import { genreOf, kindLabel, kindsShown } from '../genres';
 import { applyGuide, guideFileText, guideFor, guideInfo, parseGuide, type Guide } from '../guides';
 import { chapterBefore } from '../trail';
+import { pictureAt } from '../stages';
+import { readingLine } from '../world/visible';
 import { Check, Copy, ImagePlus, Lock, Plus, Sparkles, Trash2, Unlock } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Empty, Sheet, TopBar } from '../components';
@@ -18,8 +20,8 @@ import type { Book, Gender, GlossaryEntry, GlossaryKind } from '../types';
 
 
 /** A round face for a glossary person; nothing at all when there is no picture. */
-export function Avatar({ entry, size = 32, onClick }: { entry: GlossaryEntry; size?: number; onClick?: () => void }) {
-  const url = usePictureUrl(entry.picture);
+export function Avatar({ entry, size = 32, onClick, line }: { entry: GlossaryEntry; size?: number; onClick?: () => void; line?: number }) {
+  const url = usePictureUrl(line === undefined ? entry.picture : pictureAt(entry, line));
   if (!url) return null;
   const img = <img className="avatar" src={url} alt="" width={size} height={size} />;
   return onClick ? (
@@ -47,9 +49,9 @@ export function toneOf(name: string): string {
   return `tone-${TONES[h % TONES.length]}`;
 }
 
-/** A character's face: their picture, or their initials on their own colour. */
-export function Face({ entry, className = '' }: { entry: GlossaryEntry; className?: string }) {
-  const url = usePictureUrl(entry.picture);
+/** A character's face: their picture (the one for `line`, when given), or their initials on their own colour. */
+export function Face({ entry, className = '', line }: { entry: GlossaryEntry; className?: string; line?: number }) {
+  const url = usePictureUrl(line === undefined ? entry.picture : pictureAt(entry, line));
   return (
     <span className={`face ${url ? '' : toneOf(entry.english)} ${className}`} aria-hidden="true">
       {url ? <img src={url} alt="" /> : <b>{initials(entry.english)}</b>}
@@ -86,6 +88,8 @@ export function GlossaryPage({ bookId }: { bookId: string }) {
   const side = people.filter((g) => g.role !== 'main');
   const others = approved.filter((g) => g.kind === kind);
   const newFor = (g: GlossaryEntry) => chaptersToRead(chapters ?? [], g).length;
+  // Faces show each character's look at my reading line (src/stages.ts).
+  const line = readingLine(book, chapters ?? []);
 
   async function runScan() {
     setScan('Reading the first chapters…');
@@ -180,7 +184,7 @@ export function GlossaryPage({ bookId }: { bookId: string }) {
                     <li key={g.id}>
                       <a className="cast-card" href={`#/character/${g.id}`}>
                         <span className="cast-card-in">
-                          <Face entry={g} className="cast-face" />
+                          <Face entry={g} className="cast-face" line={line} />
                           {newFor(g) > 0 && <span className="cast-new">{newFor(g)} new ch.</span>}
                           <strong>{g.english}</strong>
                         </span>
@@ -197,7 +201,7 @@ export function GlossaryPage({ bookId }: { bookId: string }) {
                   {side.map((g) => (
                     <li key={g.id}>
                       <a className="cast-row glass" href={`#/character/${g.id}`}>
-                        <Face entry={g} className="cast-row-face" />
+                        <Face entry={g} className="cast-row-face" line={line} />
                         <span className="g-names">
                           <strong>{g.english}</strong>
                           <span className="muted small">{g.profile?.line ?? g.note ?? (plain ? 'No profile yet' : g.original)}</span>

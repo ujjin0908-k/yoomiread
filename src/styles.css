@@ -2817,3 +2817,13 @@ html[data-reader='night'] { background: #161614; }
   gap: 6px;
   justify-items: start;
 }
+
+/* A character's looks over the story (Character page). */
+.stages-box .stages { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 8px; }
+.stages-box .stages li { display: flex; align-items: center; gap: 10px; }
+.stages-box .stages li > span { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.stage-thumb { width: 44px; height: 55px; border-radius: 8px; object-fit: cover; background: var(--line, rgba(127, 127, 127, 0.2)); flex: none; }
+.stage-add { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.stage-add input[type='number'] { width: 7em; }
+.stage-add input[type='text'] { flex: 1; min-width: 9em; }
+.stage-add .disabled { opacity: 0.5; pointer-events: none; }

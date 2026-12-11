@@ -1,4 +1,4 @@
-import { pictureToDataUrl } from './backup';
+import { glossaryForFile, pictureToDataUrl } from './backup';
 import { db, type YoomiDB } from './db';
 
 /** When the last backup file was saved, and how often to be reminded. Stays on this phone. */
@@ -90,7 +90,7 @@ export async function backupBlob(source: YoomiDB = db, now = Date.now()): Promis
   await list('notes', await source.notes.toArray());
   await list('sessions', await source.sessions.toArray());
   await list('glossary', async function* () {
-    for (const g of await source.glossary.toArray()) yield { ...g, picture: await pictureToDataUrl(g.picture) };
+    for (const g of await source.glossary.toArray()) yield await glossaryForFile(g);
   });
   await list('worldLinks', await source.worldLinks.toArray());
   await list('worldEvents', await source.worldEvents.toArray());
