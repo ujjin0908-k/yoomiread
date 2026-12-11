@@ -490,6 +490,12 @@ Installed on the phone as a web app and works offline once loaded. Your books, n
   line holding a web address (the site's "bookmark us" note) are dropped from the end; keywords the site links inside
   story sentences are never taken for a list of chapters; a heading inside the page's <header> is used as the title when
   the tab title starts with it (the book is named "穿成偏执反派的娇气小玫瑰_虞星【完结】", not "…在线阅读_52书库").
+- **Dummy Novels and Mistmint Haven (2026-12-11, owner's ask):** `dummynovels.com` is on the list (not in the launch
+  build), untested: from the build container its pages answered 403 (a Cloudflare bot check) to the reader's iPhone
+  browser name, so it may not read from the live app either; check there after it goes live. `mistminthaven.com` is
+  not on the list: its pages are filled in by scripts, and the chapter text comes only from its API
+  (`api.mistminthaven.com/api/chapters/<id>/detail`), which answers 401 "You must be logged in" even for free chapters
+  (the chapter list, `/api/novels/slug/<novel>/chapters`, is open). So it needs the reader's own Mistmint sign-in.
 - **A Wandering Potato and "Read on" (2026-12-08, owner's ask):** `awanderingpotato.com` is on the list (not in the
   launch build). Its novel pages list only the first few chapters ("TOC: CH.1 | CH.2 | CH.3"); every later chapter is
   reached by the ">>" link on the chapter before it. So Add chapters now has **Read on by Next links**: from the
