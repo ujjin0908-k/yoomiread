@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { Book3D, Empty, Pocket, SampleButton, TabBar } from '../components';
 import { backupDue, loadBackupState, snoozeBackup } from '../backupNow';
 import { useBackupSave } from '../useBackupSave';
+import { accountsAvailable, signedIn } from '../account';
+import { hideKeepDataNote, keepDataNote } from '../keepData';
 import { db } from '../db';
 import { go, useLive, useOnline } from '../hooks';
 import { bookProgress, computeStats, titleOf, continueChapter, estimateMinutes, formatDuration } from '../logic';
@@ -26,9 +28,13 @@ export function Home({ openAdd = false }: { openAdd?: boolean } = {}) {
       if (list) list.push(c);
       else byBook.set(c.bookId, [c]);
     }
-    return { books, byBook, sessions, lines, backup: await loadBackupState() };
+    const keep = books.length
+      ? await keepDataNote(async () => accountsAvailable && signedIn() && (await import('../syncRun')).syncOn())
+      : { show: false, apple: false };
+    return { books, byBook, sessions, lines, backup: await loadBackupState(), keep };
   }, [], 'home');
   const [adding, setAdding] = useState(openAdd);
+  const [keepHidden, setKeepHidden] = useState(false);
   const backup = useBackupSave();
   const online = useOnline();
   const { mood } = useMood();
@@ -103,6 +109,30 @@ export function Home({ openAdd = false }: { openAdd?: boolean } = {}) {
               </button>
               <button type="button" className="link" onClick={() => void snoozeBackup()}>
                 Later
+              </button>
+            </div>
+          </div>
+        )}
+
+        {data?.keep.show && !keepHidden && (
+          <div className="backup-note glass" role="status">
+            <p>
+              <b>Keep your books safe.</b>{' '}
+              {data.keep.apple
+                ? 'Safari can clear what a website saves after 7 days without a visit. Add YoomiRead to your Home Screen (Share, then Add to Home Screen)'
+                : 'Your browser may clear what this site saves when space runs low. Install YoomiRead from the browser menu'}
+              {accountsAvailable ? ', or turn on sync.' : ', and save a backup now and then.'}
+            </p>
+            <div className="row">
+              <button
+                type="button"
+                className="link"
+                onClick={() => {
+                  setKeepHidden(true);
+                  void hideKeepDataNote();
+                }}
+              >
+                Got it
               </button>
             </div>
           </div>

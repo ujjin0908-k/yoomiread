@@ -1,0 +1,25 @@
+# Security headers for every page (Cloudflare Pages and Netlify both read this file). Added 2026-12-12.
+# - Scripts only from this site: a reader's book, note or a web page can never run code in the app.
+# - connect-src allows any https address because a reader may enter their own AI provider; the owner's link reader and
+#   Supabase are https too. wss: is for Supabase live updates.
+# - Pictures may come from any https address (covers found through a link), from data: and blob: (saved pictures).
+# - Fonts and their stylesheet come from Google Fonts. Inline styles are needed by React's style attributes.
+# - The app may not be shown inside another site's frame, and it asks for no camera, microphone or location.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; connect-src 'self' https: wss:; worker-src 'self' blob:; manifest-src 'self'; frame-src 'none'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()
+  Cross-Origin-Opener-Policy: same-origin-allow-popups
+
+# Built files have their content's fingerprint in the name, so they never change: phones may keep them for a year.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# The offline worker and the page itself must always be checked for a newer version, so updates reach every phone.
+/sw.js
+  Cache-Control: no-cache
+/index.html
+  Cache-Control: no-cache

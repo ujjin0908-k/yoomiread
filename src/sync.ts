@@ -296,6 +296,19 @@ export async function syncOnce(db: YoomiDB, remote: Remote, opts: SyncOptions = 
   return { sent: out.length, received, conflicts };
 }
 
+/**
+ * The largest row sent. The server refuses rows over 8 MB (supabase/sync.sql, `sync_limits`), and one refused row would
+ * stop every sync, so a larger row (a book or entry holding several big pictures) stays on this phone instead.
+ */
+export const MAX_ROW_BYTES = 7_500_000;
+
+/** Rows small enough to send, and how many were left out. */
+export function sendable(rows: SyncRow[], max = MAX_ROW_BYTES): { rows: SyncRow[]; tooLarge: number } {
+  const enc = new TextEncoder();
+  const ok = rows.filter((r) => !r.data || enc.encode(JSON.stringify(r.data)).length <= max);
+  return { rows: ok, tooLarge: rows.length - ok.length };
+}
+
 /** Splits rows into requests of about 1 MB, so a whole library goes up in pieces the server accepts. */
 export function batches(rows: SyncRow[], maxBytes = 1_000_000): SyncRow[][] {
   const out: SyncRow[][] = [];

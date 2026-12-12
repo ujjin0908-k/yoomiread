@@ -568,6 +568,11 @@ function AccountCard() {
               </button>
             </div>
           )}
+          {!!sync.tooLarge && !sync.running && (
+            <span className="muted small">
+              {sync.tooLarge === 1 ? '1 item is' : `${sync.tooLarge} items are`} too large to sync (very big pictures) and stay on this phone.
+            </span>
+          )}
           {sync.undoAt && !sync.running && (
             <div className="row between">
               <span className="muted small">The last sync changed this phone {formatAgo(sync.undoAt)}.</span>
