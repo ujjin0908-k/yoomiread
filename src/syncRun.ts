@@ -4,7 +4,7 @@ import { PUBLIC } from './edition';
 import { SAMPLE_TITLE } from './sample';
 import { db } from './db';
 import { newId } from './logic';
-import { batches, keepBooks, lastSyncUndo, loadSyncState, syncOnce, undoLastSync, type Remote, type SyncRow } from './sync';
+import { batches, keepBooks, sendable, lastSyncUndo, loadSyncState, syncOnce, undoLastSync, type Remote, type SyncRow } from './sync';
 
 /**
  * When sync runs: when the app opens, every 5 minutes while it is open and online, when it is put away (best
@@ -29,9 +29,13 @@ export interface SyncStatus {
   undoAt?: number;
   /** Sync has not started yet: the reader is asked once whether book text syncs too. */
   askText?: boolean;
+  /** Items the last sync left on this phone because they are too large to send (very big pictures). */
+  tooLarge?: number;
 }
 
 let status: SyncStatus = { running: false };
+/** Rows the current sync left out as too large (counted by `push`). */
+let skipped = 0;
 const listeners = new Set<() => void>();
 const tell = (change: Partial<SyncStatus>) => {
   status = { ...status, ...change };
@@ -81,7 +85,9 @@ async function supabaseRemote(): Promise<Remote> {
   const c = await supabaseClient();
   const device = await deviceId();
   return {
-    async push(rows: SyncRow[]) {
+    async push(all: SyncRow[]) {
+      const { rows, tooLarge } = sendable(all);
+      skipped += tooLarge;
       for (const part of batches(rows)) {
         const { error } = await c.from('sync_rows').upsert(
           part.map((r) => ({ tbl: r.tbl, id: r.id, data: r.data, deleted: r.deleted, device })),
@@ -121,12 +127,13 @@ export async function syncNow(opts: { allowBookDeletes?: boolean } = {}): Promis
     tell({ askText: true });
     return;
   }
+  skipped = 0;
   tell({ running: true, error: undefined, held: undefined, otherAccount: false, askText: false });
   try {
     const r = await syncOnce(db, await supabaseRemote(), { allowBookDeletes: opts.allowBookDeletes, noBookText: !text, textAlways: await sampleBookIds() });
     if (me) await db.settings.put({ key: OWNER_KEY, value: me });
     const undo = await lastSyncUndo(db);
-    tell({ running: false, lastAt: r.held ? status.lastAt : Date.now(), held: r.held?.books, undoAt: undo?.at });
+    tell({ running: false, lastAt: r.held ? status.lastAt : Date.now(), held: r.held?.books, undoAt: undo?.at, tooLarge: skipped || undefined });
   } catch (e) {
     tell({ running: false, error: e instanceof Error ? e.message : 'Sync failed.' });
   }

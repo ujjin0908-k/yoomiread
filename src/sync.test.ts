@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { afterEach, describe, expect, it } from 'vitest';
 import { YoomiDB } from './db';
-import { batches, decodeRow, encodeRow, keepBooks, lastSyncUndo, syncOnce, undoLastSync, type Remote, type SyncRow } from './sync';
+import { batches, decodeRow, encodeRow, keepBooks, lastSyncUndo, sendable, syncOnce, undoLastSync, type Remote, type SyncRow } from './sync';
 import type { Book } from './types';
 
 /** A server in memory: one row per (table, id), each with a rising server time; a device never gets its own back. */
@@ -233,5 +233,18 @@ describe('sync pieces', () => {
     const parts = batches(rows, 1000);
     expect(parts.flat()).toHaveLength(10);
     expect(parts.length).toBeGreaterThan(3);
+  });
+});
+
+describe('rows too large to send', () => {
+  it('keeps rows over the limit on the phone and counts them; deletions always go', () => {
+    const rows = [
+      { tbl: 'books', id: 'a', data: { title: 'small' }, deleted: false },
+      { tbl: 'books', id: 'b', data: { cover: 'x'.repeat(200) }, deleted: false },
+      { tbl: 'books', id: 'c', data: null, deleted: true },
+    ] as never[];
+    const r = sendable(rows, 100);
+    expect(r.tooLarge).toBe(1);
+    expect(r.rows.map((x: { id: string }) => x.id)).toEqual(['a', 'c']);
   });
 });
