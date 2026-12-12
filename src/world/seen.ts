@@ -11,10 +11,9 @@ import type { GlossaryEntry } from '../types';
  * - A one-word god ("Fate", "Time") counts only in brackets ("[Fate]"); another one-word name that is not a person
  *   counts in brackets or capitalised in the middle of a sentence ("the Void"), not at the start of one.
  * - Names of one Latin letter are ignored.
- * One pass over each chapter with a single pattern, so a thousand chapters and hundreds of names stay quick.
+ * One pass over each chapter, looking names up by their first character, so a thousand chapters and names stay quick.
  */
 
-const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const isLatin = (s: string) => /^[\x00-\x7f]+$/.test(s);
 const isLetter = (c: string | undefined) => !!c && /[A-Za-z]/.test(c);
 
@@ -59,20 +58,36 @@ function meets(text: string, at: number, name: string, rule: Rule): boolean {
   return /[a-z,;] (?:the |of |to |by |for )?$/.test(text.slice(Math.max(0, at - 6), at));
 }
 
-/** A finder that reports the ids of the entries named in a piece of text. Build once, use for every chapter. */
+/**
+ * A finder that reports the ids of the entries named in a piece of text. Build once, use for every chapter.
+ *
+ * Names are looked up by their first character, longest first, at each place in the text. This gives the same result
+ * as one big "name1|name2|…" pattern, which a book guide with well over a thousand names made too big for the iPhone's
+ * browser: the world never finished loading and stayed blank.
+ */
 export function nameFinder(entries: GlossaryEntry[]): (text: string) => Set<string> {
   const table = namesTable(entries);
-  const names = [...table.keys()].sort((a, b) => b.length - a.length);
-  if (!names.length) return () => new Set();
-  const pattern = new RegExp(names.map(escape).join('|'), 'g');
+  if (!table.size) return () => new Set();
+  const byFirst = new Map<string, string[]>();
+  for (const name of table.keys()) {
+    const list = byFirst.get(name[0]);
+    if (list) list.push(name);
+    else byFirst.set(name[0], [name]);
+  }
+  for (const list of byFirst.values()) list.sort((a, b) => b.length - a.length);
   return (text: string) => {
     const found = new Set<string>();
-    pattern.lastIndex = 0;
-    for (let m = pattern.exec(text); m; m = pattern.exec(text)) {
-      const name = m[0];
+    for (let at = 0; at < text.length; ) {
+      const name = byFirst.get(text[at])?.find((n) => text.startsWith(n, at));
+      if (!name) {
+        at++;
+        continue;
+      }
       const entry = table.get(name)!;
-      if (meets(text, m.index, name, entry.rule)) entry.ids.forEach((id) => found.add(id));
-      else pattern.lastIndex = m.index + 1; // failed its rule: look again from the next character
+      if (meets(text, at, name, entry.rule)) {
+        entry.ids.forEach((id) => found.add(id));
+        at += name.length;
+      } else at++; // failed its rule: look again from the next character
     }
     return found;
   };

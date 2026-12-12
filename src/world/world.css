@@ -53,6 +53,12 @@ body[data-world] {
   gap: 16px;
 }
 
+.world-error {
+  font-size: 0.85rem;
+  opacity: 0.7;
+  overflow-wrap: anywhere;
+}
+
 /* ---------- Top: back, title, spoilers ---------- */
 
 .world-top {

@@ -23,6 +23,13 @@ const entry = (id: string, english: string, extra: Partial<GlossaryEntry> = {}):
 const chapter = (n: number, extra: Partial<Chapter> = {}): Chapter => ({ id: `c${n}`, bookId: 'b', number: n, title: `Ch ${n}`, read: false, createdAt: 1, ...extra });
 
 describe('first seen: names in the text', () => {
+  it('copes with a guide of thousands of names, longest name first', () => {
+    // A guide this big once made a single "a|b|c…" pattern too large for the iPhone's browser (the world stayed blank).
+    const many = Array.from({ length: 3000 }, (_, i) => entry(`n${i}`, `Person Number${i}`, { original: `人物${i}号` }));
+    const find = nameFinder([...many, entry('k', 'Klein'), entry('km', 'Klein Moretti'), entry('t', '廷根', { english: 'Tingen', kind: 'place' })]);
+    expect([...find('Then Klein Moretti met Person Number2999 in 廷根. 人物7号来了。')].sort()).toEqual(['km', 'n2999', 'n7', 't']);
+    expect([...find('Klein waited.')]).toEqual(['k']);
+  });
   it('reads Chinese names anywhere, Latin names as whole words with their capitals', () => {
     const find = nameFinder([entry('a', 'Song Yawen', { original: '宋雅文' }), entry('b', 'Chun')]);
     expect([...find('他看见宋雅文走来')]).toEqual(['a']);

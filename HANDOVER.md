@@ -490,6 +490,14 @@ Installed on the phone as a web app and works offline once loaded. Your books, n
   line holding a web address (the site's "bookmark us" note) are dropped from the end; keywords the site links inside
   story sentences are never taken for a list of chapters; a heading inside the page's <header> is used as the title when
   the tab title starts with it (the book is named "穿成偏执反派的娇气小玫瑰_虞星【完结】", not "…在线阅读_52书库").
+- **World blank on the iPhone with the Lord of Mysteries guide (2026-12-12, owner's report):** the World page showed
+  only its background. It drew nothing until `loadWorldData` finished, and an error inside the live query was only
+  logged, so a failed load looked like an empty page forever. The likely cause: `nameFinder` (src/world/seen.ts) built
+  one "name1|name2|…" pattern of every name (1,668 names, about 20,000 characters for the guide), too big for Safari's
+  pattern engine. It now looks names up by their first character, longest first: the same results (checked against the
+  old pattern on 300 name-packed texts), a bit faster, and less memory. The World now shows "Opening the world…" with
+  a back button while it loads, and the error message if loading fails. WebKit is not installed in the build container,
+  so the fix was checked in Chromium only (a 1,430-chapter book, guide v3, 339 people shown).
 - **Riceball07 (2026-12-12, owner's ask):** `riceball07.blogspot.com` is on the list (only that blog, not all of
   blogspot.com). A post (`/2025/07/75.html?m=1`) reads cleanly with the usual rules, and its "Next" link works with Read
   on. Its list pages (the home page, `/search?...`) show only 5 posts each, newest first, titled by bare numbers ("75");
