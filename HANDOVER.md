@@ -490,6 +490,10 @@ Installed on the phone as a web app and works offline once loaded. Your books, n
   line holding a web address (the site's "bookmark us" note) are dropped from the end; keywords the site links inside
   story sentences are never taken for a list of chapters; a heading inside the page's <header> is used as the title when
   the tab title starts with it (the book is named "穿成偏执反派的娇气小玫瑰_虞星【完结】", not "…在线阅读_52书库").
+- **Riceball07 (2026-12-12, owner's ask):** `riceball07.blogspot.com` is on the list (only that blog, not all of
+  blogspot.com). A post (`/2025/07/75.html?m=1`) reads cleanly with the usual rules, and its "Next" link works with Read
+  on. Its list pages (the home page, `/search?...`) show only 5 posts each, newest first, titled by bare numbers ("75");
+  a list whose titles are all bare numbers is now sorted by that number, so it imports oldest first.
 - **Dummy Novels and Mistmint Haven (2026-12-11, owner's ask):** `dummynovels.com` is on the list (not in the launch
   build), but it cannot be read from a link: its pages answer 403 (a Cloudflare bot check), from the build container
   and from the live reader (checked after PR 82 went live). Its note says to paste the text or use an ePub.

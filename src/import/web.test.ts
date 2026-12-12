@@ -47,6 +47,9 @@ describe('the page fetcher only reads allowed sites', () => {
     expect(checkWebUrl('http://localhost/')).toMatch(/not allowed/);
     expect(checkWebUrl('http://localhost:9300/')).toMatch(/normal web ports/);
     expect(checkWebUrl('https://page.kakao.com.evil.test/')).toMatch(/not on the list/);
+    // Only the one Blogspot blog, not every blog on blogspot.com.
+    expect(checkWebUrl('https://someoneelse.blogspot.com/2025/07/1.html')).toMatch(/not on the list/);
+    expect(checkWebUrl('https://blogspot.com/')).toMatch(/not on the list/);
     expect(checkWebUrl('file:///etc/passwd')).toMatch(/Only web/);
     expect(checkWebUrl('https://user:pw@page.kakao.com/')).toMatch(/login/);
     expect(checkWebUrl('https://page.kakao.com:8443/')).toMatch(/normal web ports/);
@@ -342,5 +345,34 @@ describe('a Chinese book site that splits a book into pages (like 52shuku.net)',
   it('finds the next page and the book page', () => {
     expect(findNextLink(page, `${base}_2.html`)).toBe(`${base}_3.html`);
     expect(findContentsLink(page, `${base}_2.html`)).toBe(`${base}.html`);
+  });
+});
+
+describe('a Blogger (Blogspot) post, as Riceball07 sends it', () => {
+  const post = `<html><head><title>75</title></head><body>
+    <header><h1 class='title'><a href='https://riceball07.blogspot.com/?m=1'>Riceball07</a></h1></header>
+    <div class='post'><h3 class='post-title entry-title'>75</h3>
+      <div class='post-body entry-content'><p>Bai Yu got dressed.</p><p>Lu Sheng appeared.</p><p>He was still half asleep.</p></div>
+      <div id='blog-pager'><a class='blog-pager-newer-link' href='https://riceball07.blogspot.com/2025/07/76.html?m=1'>Next</a>
+      <a class='blog-pager-older-link' href='https://riceball07.blogspot.com/2025/07/74.html?m=1'>Previous</a></div></div>
+    </body></html>`;
+  it('reads the story and finds the next post', () => {
+    const chapter = extractChapter(post);
+    expect(chapter.title).toBe('75');
+    expect(chapter.text).toBe('Bai Yu got dressed.\n\nLu Sheng appeared.\n\nHe was still half asleep.');
+    expect(findNextLink(post, 'https://riceball07.blogspot.com/2025/07/75.html?m=1')).toBe('https://riceball07.blogspot.com/2025/07/76.html?m=1');
+  });
+  it('reads a list page of posts as chapters, oldest first', () => {
+    const list = `<html><head><title>Riceball07</title></head><body>
+      ${[146, 78, 77, 76, 75].map((n) => `<article class='post-outer-container'><div class='post-title-container'>
+        <h3 class='post-title entry-title'><a href='https://riceball07.blogspot.com/2025/07/${n}.html'>${n}</a></h3></div>
+        <span class='byline post-timestamp'><a class='timestamp-link' href='https://riceball07.blogspot.com/2025/07/${n}.html' rel='bookmark'><time>July 17, 2025</time></a></span>
+        <div class='container post-body entry-content'><div class='snippet-item'>Some words from post ${n}.</div>
+        <a class='snippet-fade hidden' href='https://riceball07.blogspot.com/2025/07/${n}.html'></a></div></article>`).join('')}
+      <a class='blog-pager-older-link' href='https://riceball07.blogspot.com/search?updated-max=2025-07-17T14:35:00%2B08:00&amp;max-results=5'>Older posts</a>
+      </body></html>`;
+    const url = 'https://riceball07.blogspot.com/search?max-results=5&m=1';
+    expect(looksLikeContents(list, url)).toBe(true);
+    expect(extractChapterLinks(list, url).map((l) => l.title)).toEqual(['75', '76', '77', '78', '146']);
   });
 });

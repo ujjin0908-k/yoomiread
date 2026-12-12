@@ -25,5 +25,6 @@ export const LINK_SITES: LinkSite[] = [
   { name: 'A Wandering Potato', host: 'awanderingpotato.com', note: 'Chapters; novel pages list only the first few, so use Read on for the rest' },
   { name: '52书库 (52shuku)', host: '52shuku.net', note: "Chinese; a book's page lists all its pages (第1页, 第2页…)" },
   { name: 'Dummy Novels', host: 'dummynovels.com', note: 'Cannot be read from a link (its bot check blocks the reader); paste the text, or save an ePub and use From a file' },
+  { name: 'Riceball07', host: 'riceball07.blogspot.com', note: 'Chapters; its list pages show only 5 posts, so use Read on for the rest' },
   { name: 'RIDI', host: 'ridibooks.com', note: 'Usually blocked by a bot check; paste the text if it fails' },
 ];

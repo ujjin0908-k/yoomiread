@@ -326,6 +326,8 @@ export function extractChapterLinks(html: string, pageUrl: string): ChapterLink[
   const first = chapterNumber(links[0].title);
   const last = chapterNumber(links[links.length - 1].title);
   if (first !== undefined && last !== undefined && first > last) links.reverse();
+  // A blog whose posts are titled only by their number ("75", "76" on riceball07.blogspot.com) lists the newest first.
+  else if (links.every((l) => /^\d{1,5}$/.test(l.title))) links.sort((a, b) => Number(a.title) - Number(b.title));
   return links.slice(0, 2000).map(({ title, url }) => ({ title, url }));
 }
 
