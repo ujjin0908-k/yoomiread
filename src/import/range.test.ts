@@ -47,6 +47,8 @@ describe('failedReadReason', () => {
   it('explains a failed RIDI read and points to pasting', () => {
     expect(failedReadReason('https://ridibooks.com/books/1234567')).toMatch(/Paste a chapter/);
     expect(failedReadReason('https://view.ridibooks.com/books/1234567')).toMatch(/RIDI/);
+    expect(failedReadReason('https://dummynovels.com/novel/the-villain-has-x/')).toMatch(/Dummy Novels.*Paste a chapter/);
+    expect(failedReadReason('https://dummynovels.com.evil.test/')).toBeUndefined();
   });
   it('says nothing for other sites', () => {
     expect(failedReadReason('https://futiledevices.blog/x')).toBeUndefined();

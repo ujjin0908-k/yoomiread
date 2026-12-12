@@ -490,9 +490,14 @@ Installed on the phone as a web app and works offline once loaded. Your books, n
   line holding a web address (the site's "bookmark us" note) are dropped from the end; keywords the site links inside
   story sentences are never taken for a list of chapters; a heading inside the page's <header> is used as the title when
   the tab title starts with it (the book is named "穿成偏执反派的娇气小玫瑰_虞星【完结】", not "…在线阅读_52书库").
+- **Riceball07 (2026-12-12, owner's ask):** `riceball07.blogspot.com` is on the list (only that blog, not all of
+  blogspot.com). A post (`/2025/07/75.html?m=1`) reads cleanly with the usual rules, and its "Next" link works with Read
+  on. Its list pages (the home page, `/search?...`) show only 5 posts each, newest first, titled by bare numbers ("75");
+  a list whose titles are all bare numbers is now sorted by that number, so it imports oldest first.
 - **Dummy Novels and Mistmint Haven (2026-12-11, owner's ask):** `dummynovels.com` is on the list (not in the launch
-  build), untested: from the build container its pages answered 403 (a Cloudflare bot check) to the reader's iPhone
-  browser name, so it may not read from the live app either; check there after it goes live. `mistminthaven.com` is
+  build), but it cannot be read from a link: its pages answer 403 (a Cloudflare bot check), from the build container
+  and from the live reader (checked after PR 82 went live). Its note says to paste the text or use an ePub.
+  `mistminthaven.com` is
   not on the list: its pages are filled in by scripts, and the chapter text comes only from its API
   (`api.mistminthaven.com/api/chapters/<id>/detail`), which answers 401 "You must be logged in" even for free chapters
   (the chapter list, `/api/novels/slug/<novel>/chapters`, is open). So it needs the reader's own Mistmint sign-in.

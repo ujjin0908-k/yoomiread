@@ -326,6 +326,8 @@ export function extractChapterLinks(html: string, pageUrl: string): ChapterLink[
   const first = chapterNumber(links[0].title);
   const last = chapterNumber(links[links.length - 1].title);
   if (first !== undefined && last !== undefined && first > last) links.reverse();
+  // A blog whose posts are titled only by their number ("75", "76" on riceball07.blogspot.com) lists the newest first.
+  else if (links.every((l) => /^\d{1,5}$/.test(l.title))) links.sort((a, b) => Number(a.title) - Number(b.title));
   return links.slice(0, 2000).map(({ title, url }) => ({ title, url }));
 }
 
@@ -471,6 +473,9 @@ export function failedReadReason(url: string): string | undefined {
     host = new URL(url).hostname.toLowerCase();
   } catch {
     return undefined;
+  }
+  if (host === 'dummynovels.com' || host.endsWith('.dummynovels.com')) {
+    return "Dummy Novels didn't let YoomiRead read that page: its bot check turns the reader away. Open the chapter in Safari, copy its text and paste it instead: \"+ Chapter\" on the book's page, or \"Paste a chapter\" for a new book.";
   }
   if (host === 'ridibooks.com' || host.endsWith('.ridibooks.com')) {
     return "RIDI didn't let YoomiRead read that page: it puts a bot check in front of its pages, and chapters open in RIDI's own reader, usually after buying. Copy the chapter text in RIDI and paste it instead: \"Paste a chapter\" for a new book, or \"+ Chapter\" on a book's page.";
