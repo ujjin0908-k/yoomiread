@@ -12,6 +12,8 @@ initMotion();
 void Promise.all([import('./db'), import('./dbOpen')]).then(([{ db }, { guardVersions, browserHooks }]) => guardVersions(db, browserHooks()));
 // Old pictures become bytes, so Safari can keep saving books that have a cover.
 void import('./db').then(({ storePicturesAsBytes }) => storePicturesAsBytes()).catch((e) => console.warn('Pictures were not converted:', e));
+// Ask the browser to keep the saved books, so it does not clear them to free space (src/keepData.ts).
+void import('./keepData').then(({ askToKeepData }) => askToKeepData());
 void import('./backdrop').then(({ movePhoneBackdropToBook }) => movePhoneBackdropToBook()).catch((e) => console.warn('The background was not moved:', e));
 
 // Development only: `?seed=world` adds a full-size test book for the Living Book (src/dev/seedWorld.ts).
