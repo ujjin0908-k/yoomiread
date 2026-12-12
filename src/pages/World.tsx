@@ -42,7 +42,20 @@ const TONES: { id: Tone; label: string }[] = [
 ];
 
 export function WorldPage({ bookId, tab: firstTab }: { bookId: string; tab?: string }) {
-  const fresh = useLive(async () => (await loadWorldData(bookId)) ?? null, [bookId], 'world');
+  // A failed load is shown, not left as an empty page (an error inside a live query is otherwise only logged).
+  const loaded = useLive(
+    async (): Promise<WorldData | null | { failed: string }> => {
+      try {
+        return (await loadWorldData(bookId)) ?? null;
+      } catch (e) {
+        return { failed: e instanceof Error ? e.message : String(e) };
+      }
+    },
+    [bookId],
+    'world',
+  );
+  const failed = loaded && 'failed' in loaded ? loaded.failed : undefined;
+  const fresh = loaded && 'failed' in loaded ? undefined : loaded;
   // The same data object is kept until something the world shows really changes: saving a reading spot elsewhere
   // must not lay the web out again.
   const kept = useRef<{ sig: string; data: WorldData }>();
@@ -69,7 +82,24 @@ export function WorldPage({ bookId, tab: firstTab }: { bookId: string; tab?: str
   const full = useMemo(() => (data ? worldOf(data) : undefined), [data]);
   const world = useMemo(() => (data ? worldOf(data, at) : undefined), [data, at]);
 
-  if (data === undefined) return <main className="world" />;
+  if (failed !== undefined || data === undefined) {
+    // While the story is scanned for names (a few seconds the first time on a long book), or when that went wrong.
+    return (
+      <main className="world world-missing">
+        <a className="round-btn" href={`#/book/${bookId}`} aria-label="Back">
+          <ChevronLeft size={20} />
+        </a>
+        {failed !== undefined ? (
+          <>
+            <p>The world could not be opened.</p>
+            <p className="world-error">{failed}</p>
+          </>
+        ) : (
+          <p className="world-opening">Opening the world…</p>
+        )}
+      </main>
+    );
+  }
   if (data === null || !full || !world) {
     return (
       <main className="world world-missing">
