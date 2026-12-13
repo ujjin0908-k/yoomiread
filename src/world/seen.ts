@@ -1,4 +1,5 @@
 import type { GlossaryEntry } from '../types';
+import { withShortNames } from '../shortNames';
 
 /**
  * The Living Book: the chapter in which each glossary entry is first named. Found on the phone, from the chapter text
@@ -11,6 +12,7 @@ import type { GlossaryEntry } from '../types';
  * - A one-word god ("Fate", "Time") counts only in brackets ("[Fate]"); another one-word name that is not a person
  *   counts in brackets or capitalised in the middle of a sentence ("the Void"), not at the start of one.
  * - Names of one Latin letter are ignored.
+ * - A person also counts by their short name ("Klein" for Klein Moretti, see src/shortNames.ts).
  * One pass over each chapter, looking names up by their first character, so a thousand chapters and names stay quick.
  */
 
@@ -27,7 +29,7 @@ interface Name {
 /** Every name of every entry, with the rule it must meet to count. */
 function namesTable(entries: GlossaryEntry[]): Map<string, Name> {
   const table = new Map<string, Name>();
-  for (const g of entries) {
+  for (const g of withShortNames(entries)) {
     const names = [g.english, g.original, ...(g.aliases ?? [])].map((n) => n?.trim()).filter((n): n is string => !!n);
     for (const n of new Set(names)) {
       if (isLatin(n) && n.length < 2) continue;
