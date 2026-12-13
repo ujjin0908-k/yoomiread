@@ -229,8 +229,11 @@ export function ChapterPage({ id }: { id: string }) {
   // The scene's cast: everyone named or speaking around the paragraphs on screen (src/sceneCast.ts).
   const namedKey = `${view}|${shown?.length ?? 0}|${shown?.slice(0, 40)}|${people.map((g) => `${g.id}:${(g.aliases ?? []).length}`).join(',')}`;
   if (prefs.sceneCast && namedCache.current?.key !== namedKey) {
-    const find = nameFinder(people, { short: false });
-    namedCache.current = { key: namedKey, named: shownParas.map((x) => [...find(x.text)]) };
+    // Every name is looked for, so a longer one wins: "Eternal Blazing Sun" is the god, not Danitz ("Blazing").
+    // Then only the people are kept.
+    const find = nameFinder([...people, ...okEntries.filter((g) => g.kind !== 'person')], { short: false });
+    const isPerson = new Set(people.map((g) => g.id));
+    namedCache.current = { key: namedKey, named: shownParas.map((x) => [...find(x.text)].filter((pid) => isPerson.has(pid))) };
   }
   const cast: SceneCast = prefs.sceneCast && namedCache.current ? sceneCast(namedCache.current.named, speakerIds, topPara) : { ids: [] };
   const castPeople = cast.ids.map((cid) => (glossary ?? []).find((g) => g.id === cid)).filter((g): g is GlossaryEntry => !!g);
