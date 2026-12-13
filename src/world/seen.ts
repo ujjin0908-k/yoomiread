@@ -1,5 +1,5 @@
 import type { GlossaryEntry } from '../types';
-import { withShortNames } from '../shortNames';
+import { lowerWords, shortNames } from '../shortNames';
 
 /**
  * The Living Book: the chapter in which each glossary entry is first named. Found on the phone, from the chapter text
@@ -12,7 +12,8 @@ import { withShortNames } from '../shortNames';
  * - A one-word god ("Fate", "Time") counts only in brackets ("[Fate]"); another one-word name that is not a person
  *   counts in brackets or capitalised in the middle of a sentence ("the Void"), not at the start of one.
  * - Names of one Latin letter are ignored.
- * - A person also counts by their short name ("Klein" for Klein Moretti, see src/shortNames.ts).
+ * - A person also counts by their short name ("Klein" for Klein Moretti, see src/shortNames.ts), but not in a text that
+ *   also uses it as an everyday word ("Will" where the text says "will").
  * One pass over each chapter, looking names up by their first character, so a thousand chapters and names stay quick.
  */
 
@@ -24,19 +25,32 @@ type Rule = 'any' | 'word' | 'brackets' | 'midSentence';
 interface Name {
   ids: string[];
   rule: Rule;
+  /** Only a short name: it does not count in a text that uses it in lower case. */
+  short?: boolean;
 }
 
 /** Every name of every entry, with the rule it must meet to count. */
-function namesTable(entries: GlossaryEntry[]): Map<string, Name> {
+function namesTable(entries: GlossaryEntry[], withShort: boolean): Map<string, Name> {
   const table = new Map<string, Name>();
-  for (const g of withShortNames(entries)) {
+  const short = withShort ? shortNames(entries) : new Map<string, string[]>();
+  for (const [id, names] of short) {
+    for (const n of names) {
+      const had = table.get(n);
+      if (had) had.ids.push(id);
+      else table.set(n, { ids: [id], rule: isLatin(n) ? 'word' : 'any', short: true });
+    }
+  }
+  for (const g of entries) {
     const names = [g.english, g.original, ...(g.aliases ?? [])].map((n) => n?.trim()).filter((n): n is string => !!n);
     for (const n of new Set(names)) {
       if (isLatin(n) && n.length < 2) continue;
       const oneWord = isLatin(n) && !/\s/.test(n);
       const rule: Rule = !isLatin(n) ? 'any' : !oneWord || g.kind === 'person' ? 'word' : g.kind === 'god' ? 'brackets' : 'midSentence';
       const had = table.get(n);
-      if (had) {
+      if (had?.short) {
+        // Short names never clash with full ones (see src/shortNames.ts); a full name wins all the same.
+        table.set(n, { ids: [g.id], rule });
+      } else if (had) {
         had.ids.push(g.id);
         // Several entries share a name: the strictest rule wins, so a god's rule is never loosened by a term.
         const order: Rule[] = ['any', 'word', 'midSentence', 'brackets'];
@@ -67,8 +81,8 @@ function meets(text: string, at: number, name: string, rule: Rule): boolean {
  * as one big "name1|name2|…" pattern, which a book guide with well over a thousand names made too big for the iPhone's
  * browser: the world never finished loading and stayed blank.
  */
-export function nameFinder(entries: GlossaryEntry[]): (text: string) => Set<string> {
-  const table = namesTable(entries);
+export function nameFinder(entries: GlossaryEntry[], { short = true }: { short?: boolean } = {}): (text: string) => Set<string> {
+  const table = namesTable(entries, short);
   if (!table.size) return () => new Set();
   const byFirst = new Map<string, string[]>();
   for (const name of table.keys()) {
@@ -79,6 +93,7 @@ export function nameFinder(entries: GlossaryEntry[]): (text: string) => Set<stri
   for (const list of byFirst.values()) list.sort((a, b) => b.length - a.length);
   return (text: string) => {
     const found = new Set<string>();
+    let everyday: Set<string> | undefined;
     for (let at = 0; at < text.length; ) {
       const name = byFirst.get(text[at])?.find((n) => text.startsWith(n, at));
       if (!name) {
@@ -86,7 +101,8 @@ export function nameFinder(entries: GlossaryEntry[]): (text: string) => Set<stri
         continue;
       }
       const entry = table.get(name)!;
-      if (meets(text, at, name, entry.rule)) {
+      const everydayWord = entry.short && isLatin(name) && (everyday ??= lowerWords(text)).has(name.toLowerCase());
+      if (!everydayWord && meets(text, at, name, entry.rule)) {
         entry.ids.forEach((id) => found.add(id));
         at += name.length;
       } else at++; // failed its rule: look again from the next character
