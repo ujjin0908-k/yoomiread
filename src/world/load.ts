@@ -11,6 +11,8 @@ import { readingLine, worldAt, type WorldAt } from './visible';
 /** A short fingerprint of what the scan depends on: every name, and every chapter's number and lengths. */
 function fingerprint(entries: GlossaryEntry[], chapters: { id: string; number: number; length?: number }[], translated: Map<string, number>): string {
   const parts = [
+    // Bumped when the way names are found changes, so the scan is redone (2: short names).
+    'names:2',
     ...entries.map((g) => `${g.id}:${g.english}|${g.original}|${(g.aliases ?? []).join('|')}|${g.kind}`).sort(),
     ...chapters.map((c) => `${c.number}:${c.length ?? 0}:${translated.get(c.id) ?? 0}`).sort(),
   ];

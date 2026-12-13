@@ -17,6 +17,9 @@ import { FixLine } from './FixLine';
 import { ReadAloudBar, usePlayer } from '../speech/ReadAloud';
 import { loadReadAloud, notice as readAloudNotice, startReading, stop as stopReading, wantNext } from '../speech/player';
 import { scenesFor } from '../scenes';
+import { withShortNames } from '../shortNames';
+import { sceneCast, type SceneCast } from '../sceneCast';
+import { nameFinder } from '../world/seen';
 import { atLine, pictureAt } from '../stages';
 import { glossaryFor } from '../glossaryMatch';
 import { Mascot } from '../mascot/Mascot';
@@ -44,7 +47,7 @@ const COLORS: { id: HighlightColor; label: string }[] = [
   { id: 'blue', label: 'Blue' },
   { id: 'pink', label: 'Pink' },
 ];
-import { Avatar } from './Glossary';
+import { Avatar, Face } from './Glossary';
 
 type View = 'original' | 'translation';
 
@@ -76,6 +79,10 @@ export function ChapterPage({ id }: { id: string }) {
   const [lookup, setLookup] = useState<{ word: string; lang: LookupLanguage }>();
   const [scroll, setScroll] = useState(0);
   const textRef = useRef<HTMLDivElement>(null);
+  // The first paragraph on screen, for the scene's cast row.
+  const [topPara, setTopPara] = useState(0);
+  // Who is named in each paragraph, kept while the chapter text and the cast stay the same.
+  const namedCache = useRef<{ key: string; named: string[][] }>();
 
   useReadingSession(chapter, book);
   const aheadStatus = useTranslateAhead(chapter, book);
@@ -120,6 +127,25 @@ export function ChapterPage({ id }: { id: string }) {
     void startReading({ bookId: chapter.bookId, chapterId: id, title: titleOf(chapter), text: readable, from: 0 });
   }, [player.nextChapterId, id, text, translation, chapter, book, readable]);
   useScrollMemory(chapter, text !== undefined && translation !== undefined, setScroll);
+  // The first paragraph whose bottom is below the bars, found again on each scroll (once a frame at most).
+  useEffect(() => {
+    let frame = 0;
+    const find = () => {
+      frame = 0;
+      const ps = [...(textRef.current?.querySelectorAll<HTMLElement>('p[data-start]') ?? [])];
+      const i = ps.findIndex((el) => el.getBoundingClientRect().bottom > 120);
+      setTopPara(i < 0 ? Math.max(0, ps.length - 1) : i);
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(find);
+    };
+    find();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [id, text, translation, chosenView]);
   const backdrop = book?.backdrop;
   const [order, setOrder] = useChapterOrder(chapter?.bookId);
   // Scrolls the chapter being read into view when the chapter list opens (a stable function, so only once).
@@ -176,7 +202,11 @@ export function ChapterPage({ id }: { id: string }) {
   const english = view === 'translation' && !!translation && needsTranslation(book, text);
   const highlights = (notes ?? []).filter((n) => n.kind === 'highlight' && (n.on ?? 'original') === view);
   // Everyone in the cast is a possible speaker, so a line by someone without a picture never gets someone else's face.
-  const people = (glossary ?? []).filter((g) => g.kind === 'person' && g.status === 'ok');
+  // Each person also goes by their short name: most lines say "Klein", not "Klein Moretti" (src/shortNames.ts).
+  const okEntries = (glossary ?? []).filter((g) => g.status === 'ok');
+  const people = withShortNames(okEntries).filter((g) => g.kind === 'person');
+  // The entry as saved, for its card (the short names are only for finding people in the text).
+  const saved = (g: GlossaryEntry) => (glossary ?? []).find((x) => x.id === g.id) ?? g;
   const speakers: Speaker[] = speakersFrom(people);
   // The picture book: a place, god or group with a picture is shown big after the paragraph that first names it.
   const scenes = shown && prefs.storyPictures ? scenesFor(paragraphs(shown).map((x) => x.text), glossary ?? []) : [];
@@ -192,11 +222,19 @@ export function ChapterPage({ id }: { id: string }) {
   // long as the counts match (one paragraph of the original becomes one of the translation).
   const labels = translation?.speakers?.length === shownParas.length ? translation.speakers : undefined;
   const speakerIds = labels ? fromLabels(labels, speakers, book?.narrator, followed) : followed;
-  // Each face is the look the character has in this chapter (src/stages.ts).
+  // A face beside each line, when chosen in Look. Each face is the look the character has in this chapter (src/stages.ts).
   const faces = speakerIds.map((sid) => {
-    const g = people.find((p) => p.id === sid);
+    const g = prefs.lineFaces ? (glossary ?? []).find((p) => p.id === sid) : undefined;
     return g && pictureAt(g, chapter.number) ? atLine(g, chapter.number) : undefined;
   });
+  // The scene's cast: everyone named or speaking around the paragraphs on screen (src/sceneCast.ts).
+  const namedKey = `${view}|${shown?.length ?? 0}|${people.map((g) => `${g.id}:${(g.aliases ?? []).length}`).join(',')}`;
+  if (prefs.sceneCast && namedCache.current?.key !== namedKey) {
+    const find = nameFinder(people);
+    namedCache.current = { key: namedKey, named: shownParas.map((x) => [...find(x.text)]) };
+  }
+  const cast: SceneCast = prefs.sceneCast && namedCache.current ? sceneCast(namedCache.current.named, speakerIds, topPara) : { ids: [] };
+  const castPeople = cast.ids.map((cid) => (glossary ?? []).find((g) => g.id === cid)).filter((g): g is GlossaryEntry => !!g);
   const comments = (notes ?? []).filter((n) => n.kind === 'chapter');
   // A name in the glossary was selected: the bar offers its short explanation instead of the dictionary.
   const known = pending ? glossaryFor(pending.quote, (glossary ?? []).filter((g) => g.status === 'ok')) : undefined;
@@ -272,6 +310,25 @@ export function ChapterPage({ id }: { id: string }) {
           </>
         }
       />
+      {castPeople.length > 0 && (
+        <div className={`scene-cast${barsAway ? ' away' : ''}`} role="group" aria-label="In this scene">
+          {castPeople.map((g) => (
+            <button
+              type="button"
+              key={g.id}
+              className={`scene-face${g.id === cast.speaking ? ' speaking' : ''}`}
+              aria-label={g.id === cast.speaking ? `${g.english}, speaking` : g.english}
+              onClick={(e) => {
+                e.stopPropagation();
+                setCard(g);
+              }}
+            >
+              <Face entry={atLine(g, chapter.number)} />
+              <span>{shortLabel(g, people)}</span>
+            </button>
+          ))}
+        </div>
+      )}
       <main className="page reader-main" style={{ fontSize: FONT_SIZES[prefs.size] }}>
         <p className="eyebrow">Chapter {chapter.number}</p>
         {aheadStatus && <p className="small muted">{aheadStatus}</p>}
@@ -320,7 +377,7 @@ export function ChapterPage({ id }: { id: string }) {
                 </p>
               ) : (
               <p key={`${view}-${p.start}`} data-start={p.start} className={face ? 'has-face' : undefined}>
-                {face && <Avatar entry={face} size={48} onClick={() => setCard(face)} />}
+                {face && <Avatar entry={face} size={48} onClick={() => setCard(saved(face))} />}
                 {segmentText(p.text, shiftNotes(highlights, p.start, p.text.length)).map((s) =>
                   s.noteIds.length ? (
                     <mark
@@ -636,6 +693,13 @@ function useAutoHideBars(setAway: (away: boolean) => void) {
 }
 
 /** Comes back to the same spot, and remembers how far down I got. */
+/** The name under a face in the scene row: the short name ("Klein") when the person has one, else the full name. */
+function shortLabel(g: GlossaryEntry, people: GlossaryEntry[]): string {
+  const withShort = people.find((p) => p.id === g.id);
+  const extra = (withShort?.aliases ?? []).slice((g.aliases ?? []).length);
+  return extra[0] ?? g.english;
+}
+
 function useScrollMemory(chapter: Chapter | null | undefined, ready: boolean, onScroll: (fraction: number) => void) {
   const restored = useRef<string>();
   useEffect(() => {
@@ -793,6 +857,14 @@ function LookSheet({ book, prefs, setPrefs, onClose }: { book?: Book; prefs: Rea
             checked={prefs.storyPictures}
             onChange={(e) => setPrefs({ storyPictures: e.target.checked })}
           />
+        </label>
+        <label className="look-row">
+          <span>Who is in the scene</span>
+          <input type="checkbox" className="switch" checked={prefs.sceneCast} onChange={(e) => setPrefs({ sceneCast: e.target.checked })} />
+        </label>
+        <label className="look-row">
+          <span>Face beside each line</span>
+          <input type="checkbox" className="switch" checked={prefs.lineFaces} onChange={(e) => setPrefs({ lineFaces: e.target.checked })} />
         </label>
         {book && <BackdropPicker book={book} />}
       </div>

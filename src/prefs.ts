@@ -9,9 +9,13 @@ export interface ReaderPrefs {
   dropCap: boolean;
   /** The picture book: big pictures of places, gods and groups in the chapter. */
   storyPictures: boolean;
+  /** A row of round faces at the top: everyone in the scene being read (src/sceneCast.ts). */
+  sceneCast: boolean;
+  /** A face beside each line whose speaker is found. Off by default: the scene row replaces it. */
+  lineFaces: boolean;
 }
 
-export const DEFAULT_PREFS: ReaderPrefs = { size: 2, font: 'serif', theme: 'paper', spacing: 'normal', dropCap: true, storyPictures: true };
+export const DEFAULT_PREFS: ReaderPrefs = { size: 2, font: 'serif', theme: 'paper', spacing: 'normal', dropCap: true, storyPictures: true, sceneCast: true, lineFaces: false };
 export const FONT_SIZES = [16, 17.5, 19, 21, 23.5];
 const KEY = 'yoomiread.reader';
 
