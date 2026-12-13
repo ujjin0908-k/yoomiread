@@ -8,7 +8,6 @@ import { useLive } from '../hooks';
 import { usePictureUrl } from '../picture';
 import type { GlossaryEntry, ProfileFact } from '../types';
 import { ProfileLink } from './Character';
-import { Avatar } from './Glossary';
 
 
 /** A short explanation of a glossary name, opened from the reader: what it is, without leaving the chapter. */
@@ -26,12 +25,24 @@ export function GlossaryCard({ entry, onClose }: { entry: GlossaryEntry; onClose
     : [['', (p?.about ?? []).filter((f) => f.text !== entry.note)]];
   const empty = !lead && lists.every(([, l]) => !l.length);
   const scene = usePictureUrl(person ? undefined : entry.picture, entry.id);
+  // A person's face, big: cropped to the face at first, tap to see the whole picture.
+  const face = usePictureUrl(person ? entry.picture : undefined, `card-${entry.id}`);
+  const [whole, setWhole] = useState(false);
   return (
     <Sheet title={entry.english} onClose={onClose}>
       <div className="g-card">
         {scene && <img className="g-card-art" src={scene} alt={entry.english} />}
+        {face && (
+          <button
+            type="button"
+            className={`g-card-portrait${whole ? ' whole' : ''}`}
+            aria-label={whole ? 'Show the face' : 'Show the whole picture'}
+            onClick={() => setWhole(!whole)}
+          >
+            <img src={face} alt={entry.english} />
+          </button>
+        )}
         <div className="g-card-head">
-          {person && entry.picture && <Avatar entry={entry} size={64} />}
           <div>
             <span className="chip">{kindLabel(genreOf(book), entry.kind)}</span>
             {entry.gender && <span className="chip">{entry.gender}</span>}

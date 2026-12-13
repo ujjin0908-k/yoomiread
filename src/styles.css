@@ -2649,6 +2649,33 @@ html[data-reader='night'] { background: #161614; }
   text-align: center;
   opacity: 0.7;
 }
+/* A person's picture in the card: big, cropped to the face (top of the picture); tapped, the whole picture. */
+.g-card-portrait {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 20px;
+  overflow: hidden;
+  background: rgb(0 0 0 / 0.08);
+  cursor: zoom-in;
+}
+.g-card-portrait img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  max-height: 58vh;
+  object-fit: cover;
+  object-position: 50% 18%;
+}
+.g-card-portrait.whole {
+  cursor: zoom-out;
+}
+.g-card-portrait.whole img {
+  aspect-ratio: auto;
+  max-height: 80vh;
+  object-fit: contain;
+}
 .g-card-art {
   display: block;
   width: calc(100% + 32px);
@@ -2851,8 +2878,8 @@ html[data-reader='night'] { background: #161614; }
   overflow-x: auto;
   scrollbar-width: none;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--bg) 80%, transparent);
-  backdrop-filter: blur(12px);
+  background: color-mix(in srgb, var(--bg) 94%, transparent);
+  backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(12px);
   box-shadow: 0 2px 10px rgb(40 30 20 / 0.08);
   transition: top 0.25s ease;

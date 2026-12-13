@@ -205,8 +205,6 @@ export function ChapterPage({ id }: { id: string }) {
   // Each person also goes by their short name: most lines say "Klein", not "Klein Moretti" (src/shortNames.ts).
   const okEntries = (glossary ?? []).filter((g) => g.status === 'ok');
   const people = withShortNames(okEntries).filter((g) => g.kind === 'person');
-  // The entry as saved, for its card (the short names are only for finding people in the text).
-  const saved = (g: GlossaryEntry) => (glossary ?? []).find((x) => x.id === g.id) ?? g;
   const speakers: Speaker[] = speakersFrom(people);
   // The picture book: a place, god or group with a picture is shown big after the paragraph that first names it.
   const scenes = shown && prefs.storyPictures ? scenesFor(paragraphs(shown).map((x) => x.text), glossary ?? []) : [];
@@ -320,7 +318,8 @@ export function ChapterPage({ id }: { id: string }) {
               aria-label={g.id === cast.speaking ? `${g.english}, speaking` : g.english}
               onClick={(e) => {
                 e.stopPropagation();
-                setCard(g);
+                // The card shows the look the person has in this chapter (src/stages.ts).
+                setCard(atLine(g, chapter.number));
               }}
             >
               <Face entry={atLine(g, chapter.number)} />
@@ -377,7 +376,7 @@ export function ChapterPage({ id }: { id: string }) {
                 </p>
               ) : (
               <p key={`${view}-${p.start}`} data-start={p.start} className={face ? 'has-face' : undefined}>
-                {face && <Avatar entry={face} size={48} onClick={() => setCard(saved(face))} />}
+                {face && <Avatar entry={face} size={48} onClick={() => setCard(face)} />}
                 {segmentText(p.text, shiftNotes(highlights, p.start, p.text.length)).map((s) =>
                   s.noteIds.length ? (
                     <mark
