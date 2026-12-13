@@ -204,7 +204,8 @@ export function ChapterPage({ id }: { id: string }) {
   // Everyone in the cast is a possible speaker, so a line by someone without a picture never gets someone else's face.
   // Each person also goes by their short name: most lines say "Klein", not "Klein Moretti" (src/shortNames.ts).
   const okEntries = (glossary ?? []).filter((g) => g.status === 'ok');
-  const people = withShortNames(okEntries).filter((g) => g.kind === 'person');
+  // A short name that this chapter also uses as an everyday word ("Just", "Will") is left out.
+  const people = withShortNames(okEntries, shown ?? '').filter((g) => g.kind === 'person');
   const speakers: Speaker[] = speakersFrom(people);
   // The picture book: a place, god or group with a picture is shown big after the paragraph that first names it.
   const scenes = shown && prefs.storyPictures ? scenesFor(paragraphs(shown).map((x) => x.text), glossary ?? []) : [];
@@ -226,9 +227,9 @@ export function ChapterPage({ id }: { id: string }) {
     return g && pictureAt(g, chapter.number) ? atLine(g, chapter.number) : undefined;
   });
   // The scene's cast: everyone named or speaking around the paragraphs on screen (src/sceneCast.ts).
-  const namedKey = `${view}|${shown?.length ?? 0}|${people.map((g) => `${g.id}:${(g.aliases ?? []).length}`).join(',')}`;
+  const namedKey = `${view}|${shown?.length ?? 0}|${shown?.slice(0, 40)}|${people.map((g) => `${g.id}:${(g.aliases ?? []).length}`).join(',')}`;
   if (prefs.sceneCast && namedCache.current?.key !== namedKey) {
-    const find = nameFinder(people);
+    const find = nameFinder(people, { short: false });
     namedCache.current = { key: namedKey, named: shownParas.map((x) => [...find(x.text)]) };
   }
   const cast: SceneCast = prefs.sceneCast && namedCache.current ? sceneCast(namedCache.current.named, speakerIds, topPara) : { ids: [] };
