@@ -38,6 +38,15 @@ describe('first seen: names in the text', () => {
     expect([...find('“No,” said Chun.')]).toEqual(['b']);
   });
 
+  it('a nickname inside a longer name is not the person (the scene row looks for every name, then keeps people)', () => {
+    const find = nameFinder([
+      entry('d', 'Danitz Dubois', { aliases: ['Blazing'] }),
+      entry('sun', 'Eternal Blazing Sun', { kind: 'god' }),
+    ]);
+    expect([...find('the canon of the Eternal Blazing Sun')]).toEqual(['sun']);
+    expect([...find('“Run!” Blazing shouted.')]).toEqual(['d']);
+  });
+
   it('a one-word god counts only in brackets; another one-word name also mid-sentence', () => {
     const find = nameFinder([entry('fate', 'Fate', { kind: 'god' }), entry('void', 'Void', { kind: 'term' })]);
     expect(find('It was Fate. At that time, fate smiled.').size).toBe(0);
