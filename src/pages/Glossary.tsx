@@ -5,7 +5,8 @@ import { applyGuide, guideFileText, guideFor, guideInfo, parseGuide, type Guide 
 import { chapterBefore } from '../trail';
 import { pictureAt } from '../stages';
 import { readingLine } from '../world/visible';
-import { Check, Copy, ImagePlus, Lock, Plus, Sparkles, Trash2, Unlock } from 'lucide-react';
+import { Check, Copy, ImagePlus, Lock, Plus, Search, Sparkles, Trash2, Unlock, X } from 'lucide-react';
+import { searchGlossary } from '../glossarySearch';
 import { useRef, useState } from 'react';
 import { Empty, Sheet, TopBar } from '../components';
 import { db } from '../db';
@@ -67,6 +68,9 @@ export function GlossaryPage({ bookId }: { bookId: string }) {
   const [kind, setKind] = useState<GlossaryKind>('person');
   const [updating, setUpdating] = useState(false);
   const [scan, setScan] = useState('');
+  // Search in every kind at once, by any name (src/glossarySearch.ts).
+  const [searching, setSearching] = useState(false);
+  const [query, setQuery] = useState('');
 
   if (book === undefined) return <TopBar back="library" />;
   if (!book) {
@@ -127,9 +131,24 @@ export function GlossaryPage({ bookId }: { bookId: string }) {
         })()}
         title={book.title}
         right={
-          <button type="button" className="round-btn" aria-label="Add a name" onClick={() => setOpen('new')}>
-            <Plus size={18} />
-          </button>
+          <>
+            {list.length > 0 && (
+              <button
+                type="button"
+                className={`round-btn${searching ? ' on' : ''}`}
+                aria-label={searching ? 'Close search' : 'Search'}
+                onClick={() => {
+                  setSearching(!searching);
+                  setQuery('');
+                }}
+              >
+                {searching ? <X size={18} /> : <Search size={18} />}
+              </button>
+            )}
+            <button type="button" className="round-btn" aria-label="Add a name" onClick={() => setOpen('new')}>
+              <Plus size={18} />
+            </button>
+          </>
         }
       />
       <main className={`page cast${people.length ? ' has-bar' : ''}`}>
@@ -149,6 +168,21 @@ export function GlossaryPage({ bookId }: { bookId: string }) {
           </div>
         </header>
 
+        {searching && (
+          <input
+            className="search"
+            type="search"
+            autoFocus
+            placeholder={plain ? 'A name, nickname or place' : 'A name, nickname, place or 中文名'}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        )}
+
+        {query.trim() ? (
+          <SearchResults found={searchGlossary(list, query)} genre={genre} line={line} plain={plain} onOpen={setOpen} />
+        ) : (
+        <>
         <div className="filter-row" role="group" aria-label="Kind">
           {kinds.map((k) => (
             <button key={k} type="button" className={`filter-chip${kind === k ? ' on' : ''}`} aria-pressed={kind === k} onClick={() => setKind(k)}>
@@ -224,6 +258,9 @@ export function GlossaryPage({ bookId }: { bookId: string }) {
           </section>
         )}
 
+        </>
+        )}
+
         {entries && !list.length && <Empty title="Nobody here yet">Find the cast in the first chapters, or add names by hand with +.</Empty>}
 
         <GuideBox book={book} />
@@ -248,6 +285,49 @@ export function GlossaryPage({ bookId }: { bookId: string }) {
       {updating && <UpdateSheet book={book} chapters={chapters ?? []} people={people} onClose={() => setUpdating(false)} />}
       {open && <EntrySheet bookId={bookId} plain={plain} entry={open === 'new' ? undefined : open} onClose={() => setOpen(undefined)} />}
     </>
+  );
+}
+
+/** What the search found, in every kind: a person opens their page, anything else its card to edit. */
+function SearchResults({ found, genre, line, plain, onOpen }: { found: GlossaryEntry[]; genre: ReturnType<typeof genreOf>; line: number; plain: boolean; onOpen: (g: GlossaryEntry) => void }) {
+  if (!found.length) return <p className="muted small center">Nothing by that name.</p>;
+  return (
+    <section>
+      <h2 className="cast-label">
+        {found.length} found
+      </h2>
+      <ul className="cast-rows search-results">
+        {found.map((g) => {
+          const inside = (
+            <>
+              <Face entry={g} className="cast-row-face" line={line} />
+              <span className="g-names">
+                <strong>{g.english}</strong>
+                <span className="muted small">
+                  {kindLabel(genre, g.kind, false)}
+                  {g.status === 'review' ? ' · to check' : ''}
+                  {!plain && g.original !== g.english ? ` · ${g.original}` : ''}
+                  {g.profile?.line || g.note ? ` · ${g.profile?.line ?? g.note}` : ''}
+                </span>
+              </span>
+            </>
+          );
+          return (
+            <li key={g.id}>
+              {g.kind === 'person' && g.status === 'ok' ? (
+                <a className="cast-row glass" href={`#/character/${g.id}`}>
+                  {inside}
+                </a>
+              ) : (
+                <button type="button" className="cast-row glass" onClick={() => onOpen(g)}>
+                  {inside}
+                </button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 
