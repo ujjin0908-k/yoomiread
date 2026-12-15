@@ -13,6 +13,7 @@ import { db } from '../db';
 import { useLive } from '../hooks';
 import { shrinkImage } from '../images';
 import { toPicture, usePictureUrl, type Picture } from '../picture';
+import { useNearScreen } from '../nearScreen';
 import { needsTranslation, newId } from '../logic';
 import { chaptersToRead } from '../translate/profiles';
 import { NewPeopleSearch, UpdateSheet } from './Character';
@@ -431,8 +432,11 @@ function WorldList({ entries, onOpen }: { entries: GlossaryEntry[]; onOpen: (g: 
 
 /** A place's, god's or group's picture on its card, or a hint that a description is ready for one. */
 function WorldArt({ entry }: { entry: GlossaryEntry }) {
-  const url = usePictureUrl(entry.picture, entry.id);
-  if (url) return <img className="world-art" src={url} alt="" loading="lazy" />;
+  // Only pictures near the screen are made and decoded, and each is let go again once it is far away: a guide's
+  // Lore tab holds 100+ large pictures, and drawing them all at once crashed the page on iPhone.
+  const [slot, near] = useNearScreen<HTMLSpanElement>();
+  const url = usePictureUrl(near ? entry.picture : undefined);
+  if (entry.picture) return <span ref={slot} className="world-art">{url && <img src={url} alt="" decoding="async" />}</span>;
   return entry.look ? <span className="world-hint">Picture description ready · open to copy it</span> : null;
 }
 

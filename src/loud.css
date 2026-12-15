@@ -2240,11 +2240,17 @@ button.cast-row {
   display: block;
   width: calc(100% + 28px);
   margin: -12px -14px 8px;
-  height: auto;
-  max-height: 70vh;
-  object-fit: contain;
+  /* A fixed shape, so the list does not jump while pictures come and go as it scrolls (see WorldArt). */
+  aspect-ratio: 16 / 9;
   background: rgb(0 0 0 / 0.06);
   border-radius: 18px 18px 0 0;
+  overflow: hidden;
+}
+.world-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 .world-hint {
   font-size: 0.72rem;
