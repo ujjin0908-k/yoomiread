@@ -32,6 +32,12 @@ import { useTranslateAhead } from '../translate/ahead';
 import type { Book, Chapter, GlossaryEntry, HighlightColor, Note, TranslateSettings } from '../types';
 
 /** The page colour of each reader theme (also used for the status bar). */
+/**
+ * A flat colour painted as an image. Safari on iPhone copies the background colour of anything fixed at the top of
+ * the screen into the status bar area as a solid band; a colour painted this way is not copied.
+ */
+const flat = (colour: string) => `linear-gradient(${colour}, ${colour})`;
+
 const READER_COLORS: Record<ReaderPrefs['theme'], string> = {
   paper: '#f7f3ea',
   sepia: '#eee0c6',
@@ -260,7 +266,7 @@ export function ChapterPage({ id }: { id: string }) {
     <div className={`reader-page font-${prefs.font} spacing-${prefs.spacing}${backdropUrl ? ' has-backdrop' : ''}`}>
       {backdropUrl && (
         <div className="reader-backdrop" aria-hidden="true" style={{ backgroundImage: `url(${backdropUrl})` }}>
-          <span style={{ background: READER_COLORS[prefs.theme], opacity: backdrop!.cover }} />
+          <span style={{ backgroundImage: flat(READER_COLORS[prefs.theme]), opacity: backdrop!.cover }} />
         </div>
       )}
       {/* The top of the screen stays clean: the page scrolls away under a strip that shows only the background
@@ -268,10 +274,10 @@ export function ChapterPage({ id }: { id: string }) {
       <div className={`reader-top${barsAway ? ' away' : ''}${castPeople.length > 0 ? ' with-cast' : ''}`} aria-hidden="true">
         {backdropUrl ? (
           <div className="reader-top-pic" style={{ backgroundImage: `url(${backdropUrl})` }}>
-            <span style={{ background: READER_COLORS[prefs.theme], opacity: backdrop!.cover }} />
+            <span style={{ backgroundImage: flat(READER_COLORS[prefs.theme]), opacity: backdrop!.cover }} />
           </div>
         ) : (
-          <div className="reader-top-pic" style={{ background: READER_COLORS[prefs.theme] }} />
+          <div className="reader-top-pic" style={{ backgroundImage: flat(READER_COLORS[prefs.theme]) }} />
         )}
       </div>
       <TopBar
