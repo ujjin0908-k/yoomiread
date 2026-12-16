@@ -181,6 +181,21 @@ async function guidePicture(match, e) {
         return {};
     return { picture: e.picture ? pictureFromData(e.picture) : undefined };
 }
+/** A guide line that says where the entry's picture came from ("Picture: …"). */
+const isPictureLine = (f) => !!f.guide && !f.mine && /^picture:/i.test(f.text.trim());
+/**
+ * Whether the entry shows the guide's own picture after this import: one it has just put in or taken away, or the
+ * same one it gives. Then the guide's older "Picture: …" lines are out of date (a painting it swapped in is not
+ * "AI-made"). A picture the owner chose keeps every line.
+ */
+async function showsGuidePicture(match, e, change) {
+    if ('picture' in change)
+        return true;
+    if (!e.picture || !isPicture(match.picture))
+        return false;
+    const given = pictureFromData(e.picture);
+    return !!given && (await pictureHash(match.picture)) === (await pictureHash(given));
+}
 /** Adds lines from the guide that are not there yet. Guide lines are kept by later updates, like the owner's own. */
 function addGuideLines(have = [], lines = []) {
     const seen = new Set(have.map((f) => squash(f.text)));
@@ -220,18 +235,23 @@ export async function applyGuide(bookId, guide, now = Date.now()) {
         const settle = (base) => !base || base.v === 2
             ? base
             : { ...base, looks: base.looks.filter((f) => f.mine), about: base.about.filter((f) => f.mine || f.guide), powers: base.powers ?? [], status: base.status ?? [], v: 2 };
-        const profileFrom = (old) => {
+        const guideLines = new Set((e.about ?? []).map(squash));
+        const profileFrom = (old, dropPictureLines = false) => {
             const base = settle(old);
+            const about = dropPictureLines ? base?.about.filter((f) => !isPictureLine(f) || guideLines.has(squash(f.text))) : base?.about;
             return {
                 looks: base?.looks ?? [],
                 ...base,
-                about: addGuideLines(base?.about, e.about),
+                about: addGuideLines(about, e.about),
                 powers: addGuideLines(base?.powers, e.powers),
                 status: addGuideLines(base?.status, e.status),
                 v: 2,
             };
         };
         if (match) {
+            const picture = await guidePicture(match, e);
+            const stalePictureLine = (match.profile?.about ?? []).some((f) => isPictureLine(f) && !guideLines.has(squash(f.text)));
+            const dropPictureLines = stalePictureLine && (await showsGuidePicture(match, e, picture));
             const aliases = [...new Set([...(match.aliases ?? []), ...(e.aliases ?? []), e.english].filter((a) => !namesOf(match).some((n) => squash(n) === squash(a))))];
             const change = {
                 aliases: aliases.length ? [...(match.aliases ?? []), ...aliases.filter((a) => !(match.aliases ?? []).includes(a))] : match.aliases,
@@ -239,11 +259,11 @@ export async function applyGuide(bookId, guide, now = Date.now()) {
                 look: match.look || e.look,
                 gender: match.gender ?? (e.kind === 'person' ? e.gender : undefined),
                 role: match.role ?? e.role,
-                ...(await guidePicture(match, e)),
+                ...picture,
                 ...(e.stages || match.stages?.some((s) => s.guide) ? { stages: withGuideStages(match.stages, e) } : {}),
                 kind: e.kind,
                 status: 'ok',
-                profile: profileFrom(match.profile),
+                profile: profileFrom(match.profile, dropPictureLines),
                 updatedAt: now,
             };
             await db.glossary.update(match.id, change);

@@ -146,6 +146,44 @@ describe('book guides', () => {
     expect(new Uint8Array((await db.glossary.get('m'))!.picture!.bytes)).toEqual(new Uint8Array([9]));
   });
 
+  it("drops the guide's old picture line once the entry shows the guide's picture, never the owner's lines", async () => {
+    const old = { type: 'image/jpeg', bytes: new Uint8Array([1, 2, 3]).buffer };
+    const mine = { type: 'image/jpeg', bytes: new Uint8Array([9]).buffer };
+    const dot = 'data:image/png;base64,iVBORw0KGgo=';
+    const same = { type: 'image/png', bytes: new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).buffer };
+    const lines = (extra: { text: string; mine?: boolean }[] = []) => ({
+      looks: [],
+      about: [{ text: 'Type: Island', guide: true }, { text: 'Picture: AI-made, not official art.', guide: true }, ...extra],
+      v: 2 as const,
+    });
+    await db.glossary.bulkAdd([
+      row({ id: 's', english: 'Swapped', kind: 'place', picture: old, profile: lines([{ text: 'Picture: my own note', mine: true }]) }),
+      row({ id: 'g', english: 'Gone', kind: 'place', picture: old, profile: lines() }),
+      row({ id: 'k', english: 'Kept', kind: 'place', picture: same, profile: lines() }),
+      row({ id: 'o', english: 'Owners', kind: 'place', picture: mine, profile: lines() }),
+    ]);
+    const was = await pictureHash(old);
+    const about = ['Type: Island', 'Picture: a painting (public domain).'];
+    await applyGuide(
+      'b',
+      parseGuide(
+        JSON.stringify({
+          entries: [
+            { english: 'Swapped', kind: 'place', picture: dot, replaces: [was], about },
+            { english: 'Gone', kind: 'place', replaces: [was], about: ['Type: Island'] },
+            { english: 'Kept', kind: 'place', picture: dot, replaces: [was], about },
+            { english: 'Owners', kind: 'place', picture: dot, replaces: [was], about },
+          ],
+        }),
+      ),
+    );
+    const texts = async (id: string) => (await db.glossary.get(id))!.profile!.about.map((f) => f.text);
+    expect(await texts('s')).toEqual(['Type: Island', 'Picture: my own note', 'Picture: a painting (public domain).']);
+    expect(await texts('g')).toEqual(['Type: Island']);
+    expect(await texts('k')).toEqual(['Type: Island', 'Picture: a painting (public domain).']);
+    expect(await texts('o')).toEqual(['Type: Island', 'Picture: AI-made, not official art.', 'Picture: a painting (public domain).']);
+  });
+
   it("gives a character looks over the story, replacing an earlier guide's but never the owner's", async () => {
     const dot = 'data:image/png;base64,iVBORw0KGgo=';
     const mine = { from: 214, label: 'My Sherlock', picture: { type: 'image/jpeg', bytes: new Uint8Array([5]).buffer } };
