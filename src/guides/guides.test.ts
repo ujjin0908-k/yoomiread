@@ -179,3 +179,36 @@ describe('book guides', () => {
     expect(audrey.stages?.[0].picture.type).toBe('image/png');
   });
 });
+
+describe('guide volumes', () => {
+  const PNG = 'data:image/png;base64,iVBORw0KGgo=';
+  it('keeps good volumes in order and drops broken ones', () => {
+    const g = parseGuide(
+      JSON.stringify({
+        book: 'Saga',
+        entries: [],
+        volumes: [
+          { from: 214, label: 'Volume 2', title: 'Faceless', picture: PNG, original: '无面人' },
+          { from: 1, title: 'Clown', to: 213, quote: ' Everyone will die. ' },
+          { from: 0, title: 'Bad start' },
+          { from: 5, title: '  ' },
+          { from: 900, title: 'Backwards', to: 800, picture: 'not a picture' },
+        ],
+      }),
+    );
+    expect(g.volumes?.map((v) => [v.from, v.to, v.label, v.title, v.quote, !!v.picture])).toEqual([
+      [1, 213, 'Volume', 'Clown', 'Everyone will die.', false],
+      [214, undefined, 'Volume 2', 'Faceless', undefined, true],
+      [900, undefined, 'Volume', 'Backwards', undefined, false],
+    ]);
+  });
+
+  it('sets the volumes on the book, replacing older ones', async () => {
+    await db.books.put({ id: 'saga', title: 'Saga', shelf: 'reading', createdAt: 1, updatedAt: 1, volumes: [{ from: 1, label: 'Old', title: 'Old' }] } as Book);
+    await applyGuide('saga', parseGuide(JSON.stringify({ book: 'Saga', entries: [], volumes: [{ from: 1, title: 'Clown', picture: PNG }, { from: 214, title: 'Faceless' }] })));
+    const book = await db.books.get('saga');
+    expect(book?.volumes?.map((v) => v.title)).toEqual(['Clown', 'Faceless']);
+    expect(book?.volumes?.[0].picture?.type).toBe('image/png');
+    expect(book?.volumes?.[1].picture).toBeUndefined();
+  });
+});

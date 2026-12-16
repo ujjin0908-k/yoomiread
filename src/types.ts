@@ -91,6 +91,31 @@ export interface Book {
   updatedAt: number;
   /** Who "I" is in a book told in the first person: a glossary person's id (see `speakersOfChapter`). */
   narrator?: string;
+  /**
+   * The parts of a book that came as one file (a whole series or every volume in one): a title page with the cover
+   * where each starts and a closing line where each ends (src/volumes.ts). Set by a book guide.
+   */
+  volumes?: BookVolume[];
+}
+
+/** One volume of a book (see `Book.volumes`). Chapters are counted as the original numbers them. */
+export interface BookVolume {
+  /** Its first chapter. */
+  from: number;
+  /** Its last chapter, when the next volume does not start right after it (or it is the last one). */
+  to?: number;
+  /** "Volume 2", or "Side story". */
+  label: string;
+  /** "Faceless". */
+  title: string;
+  /** The title in the original language ("无面人"). */
+  original?: string;
+  /** The volume's opening line (an epigraph). */
+  quote?: string;
+  /** Its cover. */
+  picture?: Picture;
+  /** Where the cover came from ("Taiwanese edition, book 1 of Faceless"). */
+  credit?: string;
 }
 
 export interface Chapter {
@@ -318,7 +343,11 @@ export interface Backup {
   app: 'yoomiread';
   version: 1 | 2 | 3 | 4;
   exportedAt: number;
-  books: (Omit<Book, 'cover' | 'backdrop'> & { cover?: string; backdrop?: { cover: number; picture?: string } })[];
+  books: (Omit<Book, 'cover' | 'backdrop' | 'volumes'> & {
+    cover?: string;
+    backdrop?: { cover: number; picture?: string };
+    volumes?: (Omit<BookVolume, 'picture'> & { picture?: string })[];
+  })[];
   chapters: BackupChapter[];
   notes: Note[];
   sessions?: Session[];

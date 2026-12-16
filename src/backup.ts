@@ -1,6 +1,6 @@
 import { pictureBlob, type Picture } from './picture';
 import type { LibraryData } from './db';
-import type { Backup, GlossaryEntry } from './types';
+import type { Backup, BookVolume, GlossaryEntry } from './types';
 
 async function blobToDataUrl(blob: Blob): Promise<string> {
   const bytes = new Uint8Array(await blob.arrayBuffer());
@@ -47,12 +47,33 @@ export function glossaryFromFile(g: NonNullable<Backup['glossary']>[number]): Gl
   return { ...g, picture: g.picture ? dataUrlToPicture(g.picture) : undefined, stages: stages?.length ? stages : undefined };
 }
 
+/** A book's volumes as written in a backup file: covers as data URLs. */
+async function volumesForFile(volumes: BookVolume[] | undefined): Promise<NonNullable<Backup['books'][number]['volumes']> | undefined> {
+  if (!volumes?.length) return undefined;
+  return Promise.all(volumes.map(async ({ picture, ...v }) => ({ ...v, picture: await pictureToDataUrl(picture) })));
+}
+
+/** The opposite of `volumesForFile`; a damaged cover is left out, not the volume. */
+function volumesFromFile(volumes: Backup['books'][number]['volumes']): BookVolume[] | undefined {
+  if (!Array.isArray(volumes) || !volumes.length) return undefined;
+  return volumes
+    .filter((v) => Number.isFinite(v?.from) && typeof v.title === 'string')
+    .map(({ picture, ...v }) => {
+      try {
+        return picture ? { ...v, picture: dataUrlToPicture(picture) } : v;
+      } catch {
+        return v;
+      }
+    });
+}
+
 export async function makeBackup(data: LibraryData, now = Date.now()): Promise<Backup> {
   const books = await Promise.all(
     data.books.map(async (b) => ({
       ...b,
       cover: await pictureToDataUrl(b.cover),
       backdrop: b.backdrop ? { cover: b.backdrop.cover, picture: await pictureToDataUrl(b.backdrop.picture) } : undefined,
+      volumes: await volumesForFile(b.volumes),
     })),
   );
   const glossary = await Promise.all(
@@ -96,6 +117,7 @@ export function parseBackup(raw: string): LibraryData {
       ...x,
       cover: x.cover ? dataUrlToPicture(x.cover) : undefined,
       backdrop: x.backdrop?.picture ? { cover: x.backdrop.cover, picture: dataUrlToPicture(x.backdrop.picture) } : undefined,
+      volumes: volumesFromFile(x.volumes),
     })),
     chapters: b.chapters,
     notes: b.notes,
