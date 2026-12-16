@@ -30,6 +30,11 @@ import { costOf, estimateTokens, formatCost } from '../translate/prompt';
 import { keepTranslation, aiReady, worldNotesOn, loadSettings, modelFor, translateChapter } from '../translate/run';
 import { useTranslateAhead } from '../translate/ahead';
 /** The page colour of each reader theme (also used for the status bar). */
+/**
+ * A flat colour painted as an image. Safari on iPhone copies the background colour of anything fixed at the top of
+ * the screen into the status bar area as a solid band; a colour painted this way is not copied.
+ */
+const flat = (colour) => `linear-gradient(${colour}, ${colour})`;
 const READER_COLORS = {
     paper: '#f7f3ea',
     sepia: '#eee0c6',
@@ -239,7 +244,7 @@ export function ChapterPage({ id }) {
         await db.chapters.update(id, { read: true, position: 1 });
         go(next ? `chapter/${next.id}` : `book/${chapter.bookId}`);
     }
-    return (_jsxs("div", { className: `reader-page font-${prefs.font} spacing-${prefs.spacing}${backdropUrl ? ' has-backdrop' : ''}`, children: [backdropUrl && (_jsx("div", { className: "reader-backdrop", "aria-hidden": "true", style: { backgroundImage: `url(${backdropUrl})` }, children: _jsx("span", { style: { background: READER_COLORS[prefs.theme], opacity: backdrop.cover } }) })), _jsx("div", { className: `reader-top${barsAway ? ' away' : ''}${castPeople.length > 0 ? ' with-cast' : ''}`, "aria-hidden": "true", children: backdropUrl ? (_jsx("div", { className: "reader-top-pic", style: { backgroundImage: `url(${backdropUrl})` }, children: _jsx("span", { style: { background: READER_COLORS[prefs.theme], opacity: backdrop.cover } }) })) : (_jsx("div", { className: "reader-top-pic", style: { background: READER_COLORS[prefs.theme] } })) }), _jsx(TopBar, { away: barsAway, back: `book/${chapter.bookId}`, right: _jsxs(_Fragment, { children: [needsTranslation(book, text) && (_jsx("button", { type: "button", className: "round-btn plain", "aria-label": "Translate", disabled: !text, onClick: () => setSheet('translate'), children: _jsx(Languages, { size: 19 }) })), readable && (_jsx("button", { type: "button", className: `round-btn plain${listening ? ' on' : ''}`, "aria-label": "Read aloud", onClick: () => {
+    return (_jsxs("div", { className: `reader-page font-${prefs.font} spacing-${prefs.spacing}${backdropUrl ? ' has-backdrop' : ''}`, children: [backdropUrl && (_jsx("div", { className: "reader-backdrop", "aria-hidden": "true", style: { backgroundImage: `url(${backdropUrl})` }, children: _jsx("span", { style: { backgroundImage: flat(READER_COLORS[prefs.theme]), opacity: backdrop.cover } }) })), _jsx("div", { className: `reader-top${barsAway ? ' away' : ''}${castPeople.length > 0 ? ' with-cast' : ''}`, "aria-hidden": "true", children: backdropUrl ? (_jsx("div", { className: "reader-top-pic", style: { backgroundImage: `url(${backdropUrl})` }, children: _jsx("span", { style: { backgroundImage: flat(READER_COLORS[prefs.theme]), opacity: backdrop.cover } }) })) : (_jsx("div", { className: "reader-top-pic", style: { backgroundImage: flat(READER_COLORS[prefs.theme]) } })) }), _jsx(TopBar, { away: barsAway, back: `book/${chapter.bookId}`, right: _jsxs(_Fragment, { children: [needsTranslation(book, text) && (_jsx("button", { type: "button", className: "round-btn plain", "aria-label": "Translate", disabled: !text, onClick: () => setSheet('translate'), children: _jsx(Languages, { size: 19 }) })), readable && (_jsx("button", { type: "button", className: `round-btn plain${listening ? ' on' : ''}`, "aria-label": "Read aloud", onClick: () => {
                                 // From the first paragraph on the screen; the translation is shown so the marks can be followed.
                                 if (translation?.text)
                                     setView('translation');
