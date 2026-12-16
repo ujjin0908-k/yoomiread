@@ -6,7 +6,9 @@
     <meta name="theme-color" content="#f1edfb" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#14121f" media="(prefers-color-scheme: dark)" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <!-- black-translucent: the Home Screen app draws the page under the clock, so the reader's background picture
+         reaches the top of the screen. iOS reads this when the icon is added. -->
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="YoomiRead" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -20,6 +22,7 @@
     <title>YoomiRead</title>
   </head>
   <body>
+    <div class="status-shade" aria-hidden="true"></div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
