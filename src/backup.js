@@ -42,11 +42,33 @@ export function glossaryFromFile(g) {
         : undefined;
     return { ...g, picture: g.picture ? dataUrlToPicture(g.picture) : undefined, stages: stages?.length ? stages : undefined };
 }
+/** A book's volumes as written in a backup file: covers as data URLs. */
+async function volumesForFile(volumes) {
+    if (!volumes?.length)
+        return undefined;
+    return Promise.all(volumes.map(async ({ picture, ...v }) => ({ ...v, picture: await pictureToDataUrl(picture) })));
+}
+/** The opposite of `volumesForFile`; a damaged cover is left out, not the volume. */
+function volumesFromFile(volumes) {
+    if (!Array.isArray(volumes) || !volumes.length)
+        return undefined;
+    return volumes
+        .filter((v) => Number.isFinite(v?.from) && typeof v.title === 'string')
+        .map(({ picture, ...v }) => {
+        try {
+            return picture ? { ...v, picture: dataUrlToPicture(picture) } : v;
+        }
+        catch {
+            return v;
+        }
+    });
+}
 export async function makeBackup(data, now = Date.now()) {
     const books = await Promise.all(data.books.map(async (b) => ({
         ...b,
         cover: await pictureToDataUrl(b.cover),
         backdrop: b.backdrop ? { cover: b.backdrop.cover, picture: await pictureToDataUrl(b.backdrop.picture) } : undefined,
+        volumes: await volumesForFile(b.volumes),
     })));
     const glossary = await Promise.all(data.glossary.map(glossaryForFile));
     return {
@@ -87,6 +109,7 @@ export function parseBackup(raw) {
             ...x,
             cover: x.cover ? dataUrlToPicture(x.cover) : undefined,
             backdrop: x.backdrop?.picture ? { cover: x.backdrop.cover, picture: dataUrlToPicture(x.backdrop.picture) } : undefined,
+            volumes: volumesFromFile(x.volumes),
         })),
         chapters: b.chapters,
         notes: b.notes,

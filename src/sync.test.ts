@@ -248,3 +248,17 @@ describe('rows too large to send', () => {
     expect(r.rows.map((x: { id: string }) => x.id)).toEqual(['a', 'c']);
   });
 });
+
+describe('volume covers in sync rows', () => {
+  it('sends covers as data URLs and reads them back', async () => {
+    const picture = { type: 'image/jpeg', bytes: new Uint8Array([1, 2, 3]).buffer };
+    const row = { id: 'b', volumes: [{ from: 1, label: 'Volume 1', title: 'Clown', picture }, { from: 214, label: 'Volume 2', title: 'Faceless' }] };
+    const sent = await encodeRow(row);
+    const vols = sent.volumes as { picture?: { dataUrl?: string } }[];
+    expect(vols[0].picture?.dataUrl).toMatch(/^data:image\/jpeg;base64,/);
+    const back = decodeRow(JSON.parse(JSON.stringify(sent))).volumes as { title: string; picture?: { bytes: ArrayBuffer } }[];
+    expect(back.map((v) => v.title)).toEqual(['Clown', 'Faceless']);
+    expect([...new Uint8Array(back[0].picture!.bytes)]).toEqual([1, 2, 3]);
+    expect(back[1].picture).toBeUndefined();
+  });
+});

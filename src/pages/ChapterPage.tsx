@@ -24,6 +24,8 @@ import { atLine, pictureAt } from '../stages';
 import { glossaryFor } from '../glossaryMatch';
 import { Mascot } from '../mascot/Mascot';
 import { BuddyChapter } from '../buddy/BuddyChapter';
+import { volumeMarks } from '../volumes';
+import { VolumeEnd, VolumeStart } from './VolumePage';
 import { CENSORED, withoutSpeakerTags } from '../translate/prompt';
 import { FONT_SIZES, useReaderPrefs, type ReaderPrefs } from '../prefs';
 import { costOf, estimateTokens, formatCost } from '../translate/prompt';
@@ -204,6 +206,8 @@ export function ChapterPage({ id }: { id: string }) {
   }
 
   const view: View = chosenView ?? (translation ? 'translation' : 'original');
+  // A book that holds every volume in one file: the volume this chapter opens or closes (src/volumes.ts).
+  const volume = volumeMarks(book?.volumes, chapter);
   const shown = view === 'translation' && translation ? translation.text : text;
   const english = view === 'translation' && !!translation && needsTranslation(book, text);
   const highlights = (notes ?? []).filter((n) => n.kind === 'highlight' && (n.on ?? 'original') === view);
@@ -350,6 +354,7 @@ export function ChapterPage({ id }: { id: string }) {
         </div>
       )}
       <main className="page reader-main" style={{ fontSize: FONT_SIZES[prefs.size] }}>
+        {volume.starts && <VolumeStart volume={volume.starts} />}
         <p className="eyebrow">Chapter {chapter.number}</p>
         {aheadStatus && <p className="small muted">{aheadStatus}</p>}
         <h1 className="chapter-title" lang={english && chapter.titleEn ? undefined : zh ? source!.htmlLang : undefined}>
@@ -429,9 +434,13 @@ export function ChapterPage({ id }: { id: string }) {
         )}
 
         <section className="end-of-chapter">
-          <span className="end-orn" aria-hidden="true">
-            ❦
-          </span>
+          {volume.ends ? (
+            <VolumeEnd volume={volume.ends} />
+          ) : (
+            <span className="end-orn" aria-hidden="true">
+              ❦
+            </span>
+          )}
           <CommentBox chapter={chapter} />
           {comments.length > 0 && (
             <ul className="note-list">

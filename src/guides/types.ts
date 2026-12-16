@@ -56,6 +56,19 @@ export interface GuideEvent {
   arc?: string;
 }
 
+/** A volume of a book that comes as one file: where it starts, its name and cover (see `BookVolume`). */
+export interface GuideVolume {
+  from: number;
+  to?: number;
+  label: string;
+  title: string;
+  original?: string;
+  quote?: string;
+  /** The cover as a data address. */
+  picture?: string;
+  credit?: string;
+}
+
 /** A ready-made glossary for one book. Also the shape of an imported guide file. */
 export interface Guide {
   book: string;
@@ -69,6 +82,8 @@ export interface Guide {
   /** The Living Book: links and events (optional). */
   links?: GuideLink[];
   events?: GuideEvent[];
+  /** The book's volumes, for a book that holds them all in one file. Replaces the volumes an earlier guide gave. */
+  volumes?: GuideVolume[];
   /** Corrections to entries an earlier version of the guide added, found by English name and kind. */
   fixes?: { english: string; kind: GlossaryKind; original?: string; removeAliases?: string[] }[];
 }

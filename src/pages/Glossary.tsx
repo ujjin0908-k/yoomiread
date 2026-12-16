@@ -349,7 +349,8 @@ function GuideBox({ book }: { book: Book }) {
     try {
       const guide = await load();
       const { added, filled } = await applyGuide(book.id, guide);
-      setResult(`From the ${guide.book} guide: added ${added}, filled in ${filled} already here. Free, nothing was sent.`);
+      const parts = guide.volumes?.length ? ` The book's ${guide.volumes.length} volumes are set: each starts with a title page.` : '';
+      setResult(`From the ${guide.book} guide: added ${added}, filled in ${filled} already here.${parts} Free, nothing was sent.`);
     } catch (e) {
       setResult(e instanceof Error ? e.message : 'Could not read the guide.');
     } finally {

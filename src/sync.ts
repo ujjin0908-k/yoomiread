@@ -79,6 +79,12 @@ export async function encodeRow(row: Record<string, unknown>): Promise<Record<st
   if (isPicture(out.picture)) out.picture = { dataUrl: await pictureToDataUrl(out.picture) };
   const backdrop = out.backdrop as { picture?: unknown; cover?: number } | undefined;
   if (backdrop && isPicture(backdrop.picture)) out.backdrop = { ...backdrop, picture: { dataUrl: await pictureToDataUrl(backdrop.picture) } };
+  // A book's volume covers (src/volumes.ts).
+  if (Array.isArray(out.volumes)) {
+    out.volumes = await Promise.all(
+      (out.volumes as { picture?: unknown }[]).map(async (v) => (isPicture(v.picture) ? { ...v, picture: { dataUrl: await pictureToDataUrl(v.picture) } } : v)),
+    );
+  }
   // A character's looks over the story (src/stages.ts).
   if (Array.isArray(out.stages)) {
     out.stages = await Promise.all(
@@ -99,6 +105,12 @@ export function decodeRow(data: Record<string, unknown>): Record<string, unknown
   if (backdrop?.picture) {
     const picture = back(backdrop.picture);
     out.backdrop = picture ? { ...backdrop, picture } : undefined;
+  }
+  if (Array.isArray(out.volumes)) {
+    out.volumes = (out.volumes as { picture?: unknown }[]).map(({ picture, ...v }) => {
+      const cover = back(picture);
+      return cover ? { ...v, picture: cover } : v;
+    });
   }
   if (Array.isArray(out.stages)) {
     const stages = (out.stages as { picture?: unknown }[]).map((s) => ({ ...s, picture: back(s.picture) })).filter((s) => s.picture);

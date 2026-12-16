@@ -1156,6 +1156,84 @@ button {
   opacity: 0.6;
 }
 
+/* A volume's title page (above its first chapter) and closing line (after its last), for a book that holds every
+   volume in one file (src/pages/VolumePage.tsx). The cover sits like a book on the page. */
+.volume-start {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 18px 0 30px;
+  margin-bottom: 10px;
+}
+.volume-cover {
+  margin: 0 0 26px;
+  width: min(68%, 300px);
+}
+.volume-cover img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 3px 8px 8px 3px;
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.25),
+    0 14px 34px rgb(0 0 0 / 0.32);
+}
+.volume-cover figcaption {
+  margin-top: 8px;
+  font-family: var(--sans);
+  font-size: 0.62rem;
+  color: var(--muted);
+}
+.volume-label {
+  margin: 0 0 6px;
+  font-family: var(--sans);
+  font-size: 0.74rem;
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.volume-title {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 2.5em;
+  font-weight: 500;
+  line-height: 1.1;
+}
+.volume-original {
+  margin: 6px 0 0;
+  font-family: var(--serif);
+  font-size: 1.05em;
+  letter-spacing: 0.3em;
+  color: var(--muted);
+}
+.volume-quote {
+  margin: 18px auto 0;
+  max-width: 18em;
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 0.95em;
+  line-height: 1.5;
+  color: var(--ink-2, var(--muted));
+}
+.volume-rule {
+  display: block;
+  margin-top: 24px;
+  font-size: 0.9rem;
+  color: var(--muted);
+  opacity: 0.8;
+}
+.volume-end {
+  text-align: center;
+  padding: 6px 0 34px;
+}
+.volume-end .volume-rule {
+  margin: 0 0 14px;
+}
+.volume-end .volume-title {
+  font-size: 1.7em;
+}
+
 .reader {
   font-family: var(--serif);
   line-height: 1.75;

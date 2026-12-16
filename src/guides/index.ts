@@ -5,10 +5,10 @@ import { isGenre } from '../genres';
 import { namesOf } from '../translate/profiles';
 import { isPicture, type Picture } from '../picture';
 import { tidyStages } from '../stages';
-import type { Book, CharacterProfile, GlossaryEntry, GlossaryKind, PictureStage, ProfileFact, WorldEvent, WorldLink } from '../types';
-import type { Guide, GuideEntry, GuideEvent, GuideLink } from './types';
+import type { Book, BookVolume, CharacterProfile, GlossaryEntry, GlossaryKind, PictureStage, ProfileFact, WorldEvent, WorldLink } from '../types';
+import type { Guide, GuideEntry, GuideEvent, GuideLink, GuideVolume } from './types';
 
-export type { Guide, GuideEntry, GuideEvent, GuideLink } from './types';
+export type { Guide, GuideEntry, GuideEvent, GuideLink, GuideVolume } from './types';
 
 /** Guides that come with the app, by book. Loaded only when asked for, so the app stays small. */
 const BUILT_IN: { titles: string[]; load: () => Promise<Guide>; ownerOnly?: boolean; blurb: string; spoilers: boolean }[] = [
@@ -145,6 +145,21 @@ export function parseGuide(text: string): Guide {
     .map((e) => e as Partial<GuideEvent>)
     .filter((e) => str(e.title))
     .map((e) => ({ title: str(e.title)!, chapter: chapter(e.chapter), detail: str(e.detail), who: strings(e.who), where: str(e.where), arc: str(e.arc) }));
+  const volumes: GuideVolume[] = (Array.isArray(r.volumes) ? r.volumes : [])
+    .map((v) => v as Partial<GuideVolume>)
+    .filter((v) => chapter(v.from) && str(v.title))
+    .slice(0, 100)
+    .map((v) => ({
+      from: v.from!,
+      to: chapter(v.to) && v.to! >= v.from! ? v.to : undefined,
+      label: str(v.label) ?? 'Volume',
+      title: str(v.title)!,
+      original: str(v.original),
+      quote: str(v.quote),
+      picture: typeof v.picture === 'string' && v.picture.length <= PICTURE_MAX && PICTURE.test(v.picture) ? v.picture : undefined,
+      credit: str(v.credit),
+    }))
+    .sort((a, b) => a.from - b.from);
   return {
     book: String(r.book ?? 'Imported guide'),
     titles: strings(r.titles) ?? [],
@@ -153,7 +168,16 @@ export function parseGuide(text: string): Guide {
     genre: isGenre(r.genre) ? r.genre : undefined,
     links: links.length ? links : undefined,
     events: events.length ? events : undefined,
+    volumes: volumes.length ? volumes : undefined,
   };
+}
+
+/** A guide's volumes as saved on the book, covers as pictures. */
+export function bookVolumes(volumes: GuideVolume[]): BookVolume[] {
+  return volumes.map(({ picture, ...v }) => {
+    const cover = picture ? pictureFromData(picture) : undefined;
+    return cover ? { ...v, picture: cover } : v;
+  });
 }
 
 /**
@@ -263,6 +287,8 @@ export async function applyGuide(bookId: string, guide: Guide, now = Date.now())
   }
   if (fresh.length) await db.glossary.bulkAdd(fresh);
   await applyGuideWorld(bookId, guide, [...all, ...fresh], now);
+  // The guide's volumes take the place of any an earlier guide gave (only a guide sets them).
+  if (guide.volumes?.length) await db.books.update(bookId, { volumes: bookVolumes(guide.volumes) });
   // The guide's art style and genre, unless the owner set them.
   if (guide.style || guide.genre) {
     const book = await db.books.get(bookId);

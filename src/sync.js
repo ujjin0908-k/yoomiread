@@ -48,6 +48,10 @@ export async function encodeRow(row) {
     const backdrop = out.backdrop;
     if (backdrop && isPicture(backdrop.picture))
         out.backdrop = { ...backdrop, picture: { dataUrl: await pictureToDataUrl(backdrop.picture) } };
+    // A book's volume covers (src/volumes.ts).
+    if (Array.isArray(out.volumes)) {
+        out.volumes = await Promise.all(out.volumes.map(async (v) => (isPicture(v.picture) ? { ...v, picture: { dataUrl: await pictureToDataUrl(v.picture) } } : v)));
+    }
     // A character's looks over the story (src/stages.ts).
     if (Array.isArray(out.stages)) {
         out.stages = await Promise.all(out.stages.map(async (s) => (isPicture(s.picture) ? { ...s, picture: { dataUrl: await pictureToDataUrl(s.picture) } } : s)));
@@ -66,6 +70,12 @@ export function decodeRow(data) {
     if (backdrop?.picture) {
         const picture = back(backdrop.picture);
         out.backdrop = picture ? { ...backdrop, picture } : undefined;
+    }
+    if (Array.isArray(out.volumes)) {
+        out.volumes = out.volumes.map(({ picture, ...v }) => {
+            const cover = back(picture);
+            return cover ? { ...v, picture: cover } : v;
+        });
     }
     if (Array.isArray(out.stages)) {
         const stages = out.stages.map((s) => ({ ...s, picture: back(s.picture) })).filter((s) => s.picture);
