@@ -2485,6 +2485,37 @@ blockquote {
   color: var(--ink-2);
 }
 
+/* Behind the clock and battery. The Home Screen app draws the page under the status bar (black-translucent in
+   index.html), and iOS then shows the clock in white, so on light pages a soft shade keeps it readable. The shade is
+   painted as an image, not a background colour, so Safari never copies it into its own bar. */
+.status-shade {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: calc(env(safe-area-inset-top) * 1.6);
+  z-index: 60;
+  pointer-events: none;
+  background-image: linear-gradient(
+    rgb(0 0 0 / 0.34),
+    rgb(0 0 0 / 0.24) 35%,
+    rgb(0 0 0 / 0.1) 62%,
+    rgb(0 0 0 / 0.03) 82%,
+    rgb(0 0 0 / 0)
+  );
+}
+@media (prefers-color-scheme: dark) {
+  .status-shade {
+    display: none;
+  }
+}
+html[data-reader] .status-shade {
+  display: none;
+}
+html[data-reader]:not([data-reader='night']) .status-shade {
+  display: block;
+}
+
 /* The top of the screen takes the reader's page colour, so no strip of another colour shows. */
 html[data-reader='paper'] { background: #f7f3ea; }
 html[data-reader='sepia'] { background: #eee0c6; }
