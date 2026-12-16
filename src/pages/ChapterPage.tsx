@@ -263,6 +263,17 @@ export function ChapterPage({ id }: { id: string }) {
           <span style={{ background: READER_COLORS[prefs.theme], opacity: backdrop!.cover }} />
         </div>
       )}
+      {/* The top of the screen stays clean: the page scrolls away under a strip that shows only the background
+          picture (or the page colour), placed exactly like the picture behind the page, so it never shows a seam. */}
+      <div className={`reader-top${barsAway ? ' away' : ''}${castPeople.length > 0 ? ' with-cast' : ''}`} aria-hidden="true">
+        {backdropUrl ? (
+          <div className="reader-top-pic" style={{ backgroundImage: `url(${backdropUrl})` }}>
+            <span style={{ background: READER_COLORS[prefs.theme], opacity: backdrop!.cover }} />
+          </div>
+        ) : (
+          <div className="reader-top-pic" style={{ background: READER_COLORS[prefs.theme] }} />
+        )}
+      </div>
       <TopBar
         away={barsAway}
         back={`book/${chapter.bookId}`}

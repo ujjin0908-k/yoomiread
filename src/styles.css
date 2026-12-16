@@ -2734,6 +2734,50 @@ html[data-reader='night'] { background: #161614; }
   position: absolute;
   inset: 0;
 }
+
+/* The clean top of the screen while reading (see ChapterPage): a copy of the page's background, fixed like it,
+   shown only down to --top-clean and fading out below that. Text and pictures scroll away under it, so the status
+   bar area and the row of faces sit on the background picture alone, never on a band of page colour. */
+@property --top-clean {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+.reader-top {
+  --top-clean: calc(env(safe-area-inset-top) + 64px);
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(to bottom, #000 var(--top-clean), transparent calc(var(--top-clean) + 22px));
+  mask-image: linear-gradient(to bottom, #000 var(--top-clean), transparent calc(var(--top-clean) + 22px));
+  transition: --top-clean 0.25s ease;
+}
+.reader-top.with-cast {
+  --top-clean: calc(env(safe-area-inset-top) + 58px + var(--cast-h));
+}
+.reader-top.away {
+  --top-clean: env(safe-area-inset-top);
+}
+.reader-top.away.with-cast {
+  --top-clean: calc(env(safe-area-inset-top) + 6px + var(--cast-h));
+}
+.reader-top-pic {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+}
+.reader-top-pic span {
+  position: absolute;
+  inset: 0;
+}
+/* The bar's own frosted page colour is not needed over the clean strip: its buttons sit on the picture. */
+.reader-page .topbar {
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
 .backdrop-preview {
   position: relative;
   height: 140px;
@@ -2865,6 +2909,10 @@ html[data-reader='night'] { background: #161614; }
 /* ---------- Reader: who is in the scene (see sceneCast in ChapterPage) ---------- */
 
 /* A row of round faces under the top bar; it stays while reading and moves up when the bars slide away. */
+.reader-page {
+  /* Height of the row of faces, for the clean top strip. */
+  --cast-h: 74px;
+}
 .scene-cast {
   position: sticky;
   top: calc(env(safe-area-inset-top) + 58px);
