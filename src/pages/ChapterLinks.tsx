@@ -5,7 +5,7 @@ import { db } from '../db';
 import { guessLanguage, newId, nextChapterNumber } from '../logic';
 import { toPicture } from '../picture';
 import { fetchCover } from '../import/cover';
-import { chapterNumber, extractChapter, extractChapterLinks, failedReadReason, fetchPage, lockedChapter, findContentsChapter, findContentsLink, findNextLink, scriptOnlyReason, type ChapterLink } from '../import/web';
+import { chapterNumber, extractChapter, extractChapterLinks, failedReadReason, fetchPage, SlowDown, lockedChapter, findContentsChapter, findContentsLink, findNextLink, scriptOnlyReason, type ChapterLink } from '../import/web';
 import { guessNumbers, inRange } from '../import/range';
 import { webLink } from '../sources';
 import { LinkGuide, LinkSites } from './LinkGuide';
@@ -61,7 +61,7 @@ async function readChapter(url: string, signal: AbortSignal): Promise<{ text: st
       if (attempt >= 1 || signal.aborted || (e instanceof Error && e.message === 'locked on the site')) throw e;
       // A phone that put the app in the background drops its connections: try again once the app is back on screen.
       await whenVisible(signal);
-      await wait(1500, signal);
+      await wait(e instanceof SlowDown ? e.waitMs : 1500, signal);
     }
   }
 }

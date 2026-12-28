@@ -1,3 +1,4 @@
+import { retryAfterMs } from '../retryAfter';
 import { accountToken } from '../account';
 import type { TranslateSettings } from '../types';
 import type { ChatMessage } from './prompt';
@@ -18,6 +19,8 @@ export class TranslateError extends Error {
     message: string,
     /** Worth trying again (network hiccup, overloaded provider). */
     readonly retryable: boolean,
+    /** When to try again, if the server said so. */
+    readonly waitMs?: number,
   ) {
     super(message);
   }
@@ -109,7 +112,7 @@ async function hostedOnce(model: string, messages: ChatMessage[], settings: Tran
     const said = ((await res.json().catch(() => ({}))) as { error?: string }).error;
     if (res.status === 401) throw new TranslateError('Please sign in again (Settings → AI).', false);
     if (res.status === 402 || res.status === 400 || res.status === 413 || res.status === 503) throw new TranslateError(said ?? `YoomiRead AI said no (${res.status}).`, false);
-    throw new TranslateError(said ?? `YoomiRead AI had a problem (${res.status}).`, res.status === 429 || res.status >= 500);
+    throw new TranslateError(said ?? `YoomiRead AI had a problem (${res.status}).`, res.status === 429 || res.status >= 500, retryAfterMs(res));
   }
   if (!res.body) throw new TranslateError('YoomiRead AI sent an empty answer.', true);
   return readStream(res.body, onText);
@@ -151,7 +154,7 @@ async function once(
     if (res.status === 401 || res.status === 403) throw new TranslateError(`The provider refused the API key (${res.status}). ${short}`, false);
     if (res.status === 404) throw new TranslateError(`Model or address not found (404). Check the model id and address. ${short}`, false);
     if (res.status === 400) throw new TranslateError(`The provider rejected the request (400). ${short}`, false);
-    throw new TranslateError(`The provider had a problem (${res.status}). ${short}`, res.status === 429 || res.status >= 500);
+    throw new TranslateError(`The provider had a problem (${res.status}). ${short}`, res.status === 429 || res.status >= 500, retryAfterMs(res));
   }
   if (!res.body) throw new TranslateError('The provider sent an empty answer.', true);
   return readStream(res.body, onText);
@@ -185,7 +188,8 @@ export async function chat(
     } catch (e) {
       const retry = e instanceof TranslateError && e.retryable && !received && attempt < 2 && !signal?.aborted;
       if (!retry) throw e;
-      await wait(1500 * (attempt + 1));
+      await wait(e.waitMs ?? 1500 * (attempt + 1));
+      if (signal?.aborted) throw e;
     }
   }
 }
