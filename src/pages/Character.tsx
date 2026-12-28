@@ -2,7 +2,7 @@ import { htmlLangOfText } from '../languages';
 import { LookBox } from './GlossaryCard';
 import { cameFromChapter, chapterBefore } from '../trail';
 import { ImagePlus, ShieldCheck, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { NeedAI, Sheet, TopBar, Working } from '../components';
 import { db } from '../db';
 import { useLive } from '../hooks';
@@ -50,7 +50,8 @@ function summary(result: UpdateResult): string {
 function useEstimate(book: Book | undefined, chapters: Chapter[], picked: GlossaryEntry[], findNew: boolean, model: string | undefined) {
   const [settings, setSettings] = useState<TranslateSettings>();
   const [texts, setTexts] = useState<Map<string, string>>();
-  const needed = chapters.filter((c) => picked.some((p) => chaptersToRead(chapters, p).includes(c)));
+  const wanted = new Set(picked.flatMap((p) => chaptersToRead(chapters, p)));
+  const needed = chapters.filter((c) => wanted.has(c));
   const neededKey = needed.map((c) => c.id).join();
   useEffect(() => {
     void loadSettings().then(setSettings);
@@ -64,11 +65,18 @@ function useEstimate(book: Book | undefined, chapters: Chapter[], picked: Glossa
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [book?.id, neededKey]);
+  const allRead = !!texts && needed.every((c) => texts.has(c.id));
+  const pickedKey = picked.map((p) => `${p.id}:${p.updatedAt}`).join();
+  // Looks through every chapter's text, so only again when what is read or who is picked changes.
+  const plan = useMemo(
+    () => (texts && needed.length && allRead ? planReading(chapters, picked, (cid) => texts.get(cid) ?? '', findNew) : undefined),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [texts, allRead, neededKey, pickedKey, findNew],
+  );
   if (!settings || !book) return { settings, cost: undefined, chapters: needed, ready: false };
   const id = model ?? modelFor(settings, book.model).id;
   if (!needed.length) return { settings, cost: 0, chapters: needed, ready: true, model: id };
-  if (!texts || needed.some((c) => !texts.has(c.id))) return { settings, cost: undefined, chapters: needed, ready: false, model: id };
-  const plan = planReading(chapters, picked, (cid) => texts.get(cid) ?? '', findNew);
+  if (!plan) return { settings, cost: undefined, chapters: needed, ready: false, model: id };
   return { settings, cost: planCost(plan, settings, id, picked.length), chapters: needed, ready: true, model: id, empty: !plan.parts.length };
 }
 

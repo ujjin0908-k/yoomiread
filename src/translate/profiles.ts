@@ -35,10 +35,14 @@ export function mentions(paragraph: string, names: string[]): boolean {
   return names.some((n) => (/^[\x00-\x7f]+$/.test(n) ? new RegExp(`(^|[^A-Za-z])${escape(n)}([^A-Za-z]|$)`, 'i').test(paragraph) : paragraph.includes(n)));
 }
 
+/** The chapter a profile covers. One in the old style (looks and scene-by-scene notes) is rebuilt from the start. */
+export function coveredUpTo(entry: GlossaryEntry): number {
+  return entry.profile?.v === 2 ? (entry.profile.upTo ?? 0) : 0;
+}
+
 /** The chapters an update for this character would read: finished ones after the chapter the profile is up to. */
 export function chaptersToRead(chapters: Chapter[], entry: GlossaryEntry): Chapter[] {
-  // A profile in the old style (looks and scene-by-scene notes) is rebuilt from the start.
-  const upTo = entry.profile?.v === 2 ? (entry.profile.upTo ?? 0) : 0;
+  const upTo = coveredUpTo(entry);
   return chapters.filter((c) => isRead(c) && c.number > upTo).sort((a, b) => a.number - b.number);
 }
 

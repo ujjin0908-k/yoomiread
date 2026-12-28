@@ -401,7 +401,7 @@ function Rhythm({ report }: { report: Report }) {
       <svg viewBox={`0 0 ${W} ${top + 7 * ch + 4}`} role="img" aria-label={p ? `Reading by weekday and time of day: mostly ${DAY_NAMES[p.weekday]}s ${PEAK_WORDS[p.band]}` : 'Reading by weekday and time of day'}>
         {BANDS.map((b, i) => (
           <g key={b}>
-            <text className="axis" x={left + i * cw + cw / 2} y={10} textAnchor="middle">
+            <text className="axis band" x={left + i * cw + cw / 2} y={10} textAnchor="middle">
               {b}
             </text>
             <text className="axis tiny" x={left + i * cw + cw / 2} y={20} textAnchor="middle">

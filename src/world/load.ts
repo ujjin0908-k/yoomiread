@@ -22,24 +22,69 @@ function fingerprint(entries: GlossaryEntry[], chapters: { id: string; number: n
   return `${parts.length}:${(h >>> 0).toString(36)}`;
 }
 
-export async function loadFirstSeen(bookId: string): Promise<Map<string, number>> {
-  const [found, book] = await Promise.all([scanFirstSeen(bookId), db.books.get(bookId)]);
+interface Seen {
+  /** What the scan depends on, with the length of every translation. */
+  sig: string;
+  /** The same with only which chapters are translated: quick to work out, as no translation is read. */
+  quick?: string;
+  seen: [string, number][];
+}
+
+/**
+ * With `quick`, a saved scan is used when the names and chapters still match, without reading the translations: that
+ * took most of a second on a long book each time the World opened. The full check then runs a little later (see
+ * `checkLater`); if a translation was changed, the scan is redone and the open page updates by itself.
+ */
+export async function loadFirstSeen(bookId: string, quick?: { entries: GlossaryEntry[]; chapters: Chapter[] }): Promise<Map<string, number>> {
+  const [found, book] = await Promise.all([quick ? quickFirstSeen(bookId, quick.entries, quick.chapters) : scanFirstSeen(bookId), db.books.get(bookId)]);
   // A copied world remembers who was met in the book it came from, before this book's first chapter.
   for (const [id, n] of Object.entries(book?.seenBefore ?? {})) if (!found.has(id) || n < found.get(id)!) found.set(id, n);
   return found;
 }
 
-async function scanFirstSeen(bookId: string): Promise<Map<string, number>> {
+async function quickSignature(bookId: string, entries: GlossaryEntry[], chapters: Chapter[]): Promise<string> {
+  const translated = await db.translations.where('bookId').equals(bookId).primaryKeys();
+  return fingerprint(entries, chapters, new Map(translated.map((id) => [id, 1])));
+}
+
+async function quickFirstSeen(bookId: string, entries: GlossaryEntry[], chapters: Chapter[]): Promise<Map<string, number>> {
+  const saved = (await db.settings.get(`world-seen:${bookId}`))?.value as Seen | undefined;
+  if (!saved?.quick || saved.quick !== (await quickSignature(bookId, entries, chapters))) return scanFirstSeen(bookId, entries, chapters);
+  checkLater(bookId, entries, chapters);
+  return new Map(saved.seen);
+}
+
+const checks = new Map<string, ReturnType<typeof setTimeout>>();
+/** The full check, once the page has settled. It writes only when something changed, so it does not set itself off again. */
+function checkLater(bookId: string, entries: GlossaryEntry[], chapters: Chapter[]): void {
+  clearTimeout(checks.get(bookId));
+  checks.set(
+    bookId,
+    setTimeout(() => {
+      checks.delete(bookId);
+      void scanFirstSeen(bookId, entries, chapters).catch(() => {});
+    }, CHECK_AFTER_MS),
+  );
+}
+export const CHECK_AFTER_MS = 2500;
+
+async function scanFirstSeen(bookId: string, knownEntries?: GlossaryEntry[], knownChapters?: Chapter[]): Promise<Map<string, number>> {
   const [entries, chapters] = await Promise.all([
-    db.glossary.where('bookId').equals(bookId).toArray(),
-    db.chapters.where('bookId').equals(bookId).toArray(),
+    knownEntries ?? db.glossary.where('bookId').equals(bookId).toArray(),
+    knownChapters ?? db.chapters.where('bookId').equals(bookId).toArray(),
   ]);
   const translatedLength = new Map<string, number>();
   await db.translations.where('bookId').equals(bookId).each((t) => translatedLength.set(t.chapterId, t.text.length));
   const sig = fingerprint(entries, chapters, translatedLength);
   const key = `world-seen:${bookId}`;
-  const saved = (await db.settings.get(key))?.value as { sig: string; seen: [string, number][] } | undefined;
-  if (saved?.sig === sig) return new Map(saved.seen);
+  const saved = (await db.settings.get(key))?.value as Seen | undefined;
+  const quick = await quickSignature(bookId, entries, chapters);
+  // Saved a moment later, on its own: this function is also run inside a live query, which may only read.
+  const save = (value: Seen) => setTimeout(() => void db.settings.put({ key, value }).catch(() => {}), 0);
+  if (saved?.sig === sig) {
+    if (saved.quick !== quick) save({ ...saved, quick });
+    return new Map(saved.seen);
+  }
 
   // One chapter at a time, so a big book never sits in memory all at once.
   const numberOf = new Map(chapters.map((c) => [c.id, c.number]));
@@ -57,8 +102,7 @@ async function scanFirstSeen(bookId: string): Promise<Map<string, number>> {
     if (texts.length >= 50) merge(firstSeen(entries, texts.splice(0)));
   });
   merge(firstSeen(entries, texts));
-  // Saved a moment later, on its own: this function is also run inside a live query, which may only read.
-  setTimeout(() => void db.settings.put({ key, value: { sig, seen: [...seen] } }).catch(() => {}), 0);
+  save({ sig, quick, seen: [...seen] });
   return seen;
 }
 
@@ -78,14 +122,14 @@ export interface WorldData {
 export async function loadWorldData(bookId: string): Promise<WorldData | undefined> {
   const book = await db.books.get(bookId);
   if (!book) return undefined;
-  const [entries, links, events, notes, chapters, seen] = await Promise.all([
+  const [entries, links, events, notes, chapters] = await Promise.all([
     db.glossary.where('bookId').equals(bookId).toArray(),
     db.worldLinks.where('bookId').equals(bookId).toArray(),
     db.worldEvents.where('bookId').equals(bookId).toArray(),
     db.notes.where('bookId').equals(bookId).toArray(),
     db.chapters.where('bookId').equals(bookId).toArray(),
-    loadFirstSeen(bookId),
   ]);
+  const seen = await loadFirstSeen(bookId, { entries, chapters: [...chapters] });
   chapters.sort((a, b) => a.number - b.number);
   return { book, entries, links, events, notes, chapters, firstSeen: seen, reached: readingLine(book, chapters) };
 }
@@ -93,7 +137,7 @@ export async function loadWorldData(bookId: string): Promise<WorldData | undefin
 /** Changes only when something the world shows has changed, so a redraw is not started by an unrelated save. */
 export function worldSignature(d: WorldData): string {
   const newest = (list: { updatedAt?: number; createdAt: number }[]) => list.reduce((m, x) => Math.max(m, x.updatedAt ?? x.createdAt), 0);
-  return [d.book.id, d.reached, !!d.book.worldSpoilers, d.book.title, d.entries.length, newest(d.entries), d.links.length, newest(d.links), d.events.length, newest(d.events), d.notes.length, newest(d.notes), d.chapters.length, d.firstSeen.size].join('|');
+  return [d.book.id, d.reached, !!d.book.worldSpoilers, d.book.title, d.entries.length, newest(d.entries), d.links.length, newest(d.links), d.events.length, newest(d.events), d.notes.length, newest(d.notes), d.chapters.length, d.firstSeen.size, [...d.firstSeen.values()].reduce((a, n) => a + n, 0)].join('|');
 }
 
 /** The world at `line` (for the chapter slider), never past my reading line. */
