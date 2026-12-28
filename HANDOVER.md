@@ -597,3 +597,11 @@ Read `CLAUDE.md` before changing anything: it asks to keep the vault status note
   (41 MB in Lord of Mysteries). Only a separate pictures table would fix it: a database upgrade that also touches backup and sync.
 - `useLive` keeps the `world` and `glossary` of one book only, to save memory.
 - The reader's cat sits small in the footer below 860 px, and grows when tapped or cross (`.mascot.big`).
+
+## Refinement round, part 3 (2026-12-28)
+- **Pages are fetched later** (`src/later.tsx`, `src/routes.ts`): only Welcome, Tour, Home and Library are in the first file. The router waits up to
+  0.4 s for a page's code, and all pages are fetched while the app is idle. The offline worker still saves every file. A new page goes in `routes.ts`.
+- Styles used by later pages are imported in `main.tsx`, so the order of the one CSS file does not change.
+- `plural()` in `src/plural.ts` for every "1 note / 2 notes". `Gone` in `components.tsx` for anything deleted.
+- Cast page: "new chapters" shows only for a profile that was built from chapters, under the name. "Choose who to update" is in the page, not fixed.
+- Home has one card for backup and keeping books safe (`safetyNote`); after "Later" or a backup it is quiet for a day.

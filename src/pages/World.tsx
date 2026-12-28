@@ -1,3 +1,4 @@
+import { plural } from '../plural';
 import { genreOf, kindLabel, type Genre } from '../genres';
 import { ChevronLeft, Eye, EyeOff, Maximize2, Pause, Play, Search, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -107,7 +108,10 @@ export function WorldPage({ bookId, tab: firstTab }: { bookId: string; tab?: str
         <a className="round-btn" href="#/library" aria-label="Back">
           <ChevronLeft size={20} />
         </a>
-        <p>This book is no longer here.</p>
+        <p>This book was deleted.</p>
+        <a className="btn" href="#/library">
+          Go to the Library
+        </a>
       </main>
     );
   }
@@ -390,7 +394,7 @@ function Scrubber({
         <div className="world-scrub-label">
           <strong>Ch. {line}</strong>
           <span>
-            {tab === 'places' ? `${places} ${places === 1 ? 'place' : 'places'}` : `${people} people · ${world.pairs.length} links`}
+            {tab === 'places' ? `${places} ${places === 1 ? 'place' : 'places'}` : `${plural(people, 'person', 'people')} · ${plural(world.pairs.length, 'link')}`}
           </span>
           {at !== undefined && (
             <button

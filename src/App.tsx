@@ -1,21 +1,9 @@
 import { useRoute } from './hooks';
-import { JoinPage } from './buddy/JoinPage';
-import { BookPage } from './pages/BookPage';
-import { ChapterPage } from './pages/ChapterPage';
-import { CharacterPage } from './pages/Character';
-import { GlossaryPage } from './pages/Glossary';
+import { Ask, BookPage, BookQuotesPage, ChapterPage, CharacterPage, fetchAllPages, FriendLinkPage, Friends, GlossaryPage, JoinPage, QuoteCard, Settings, Stats, TheoriesPage, WorldPage, WrappedPage } from './routes';
 import { Home } from './pages/Home';
 import { Library } from './pages/Library';
-import { BookQuotesPage, QuoteCard } from './pages/Quotes';
-import { Ask } from './pages/Ask';
-import { WrappedPage } from './pages/Wrapped';
-import { TheoriesPage } from './pages/Theories';
-import { FriendLinkPage, Friends } from './pages/Friends';
-import { Settings } from './pages/Settings';
-import { Stats } from './pages/Stats';
 import { Welcome } from './pages/Welcome';
 import { showTour, Tour } from './pages/Tour';
-import { WorldPage } from './pages/World';
 import { useEffect, useState } from 'react';
 import { rememberAhead } from './hooks';
 import { aiSpent, allBooks, allChapters, allQuotes, statsInput } from './queries';
@@ -34,12 +22,13 @@ export function App() {
       setTouring((await showTour()) ? 'show' : 'no');
     })();
   }, []);
-  // A head start for the tabs: their data is read once while nothing else is happening, so each opens complete.
+  // A head start for the tabs: their code is fetched and their data read once while nothing else is happening, so each opens complete.
   useEffect(() => {
     const idle = typeof window.requestIdleCallback === 'function';
     const later = (fn: () => void): number => (idle ? window.requestIdleCallback(fn, { timeout: 3000 }) : window.setTimeout(fn, 1500));
     const id = later(() => {
       void (async () => {
+        await fetchAllPages();
         await rememberAhead('books', allBooks);
         await rememberAhead('chapters', allChapters);
         await rememberAhead('stats-input', statsInput);

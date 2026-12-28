@@ -1,3 +1,4 @@
+import { plural } from '../plural';
 import type { ReactNode, SVGProps } from 'react';
 import { hours } from '../stats';
 import type { Book } from '../types';
@@ -496,10 +497,10 @@ export function pagesFor(w: Wrap): Page[] {
         <image href={a.cat.sly} x={340} y={560} width={400} height={400} />
         <g fontFamily={DISPLAY} fontWeight={800} fill={INK} textAnchor="middle">
           <text x={540} y={1260} fontSize={92} letterSpacing={-3}>
-            {hours(w.totalMinutes)} · {w.daysRead} days
+            {hours(w.totalMinutes)} · {plural(w.daysRead, 'day')}
           </text>
           <text x={540} y={1370} fontSize={64}>
-            {w.finished.length} finished · {w.highlights} lines kept
+            {w.finished.length} finished · {plural(w.highlights, 'line')} kept
           </text>
         </g>
         <text x={540} y={1520} textAnchor="middle" fontFamily={SERIF} fontStyle="italic" fontSize={70} fill={INK}>

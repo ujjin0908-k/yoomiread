@@ -3,7 +3,7 @@ import { LookBox } from './GlossaryCard';
 import { cameFromChapter, chapterBefore } from '../trail';
 import { ImagePlus, ShieldCheck, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { NeedAI, Sheet, TopBar, Working } from '../components';
+import { Gone, NeedAI, Sheet, TopBar, Working } from '../components';
 import { db } from '../db';
 import { useLive } from '../hooks';
 import { shrinkImage } from '../images';
@@ -95,12 +95,7 @@ export function CharacterPage({ id }: { id: string }) {
 
   if (entry === undefined || (entry && book === undefined)) return <TopBar back="library" />;
   if (!entry || !book) {
-    return (
-      <>
-        <TopBar back="library" />
-        <p className="empty">This character was removed.</p>
-      </>
-    );
+    return <Gone>This character was removed.</Gone>;
   }
 
   const p = entry.profile;

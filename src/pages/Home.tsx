@@ -1,8 +1,9 @@
+import { plural } from '../plural';
 import { htmlLangOf } from '../languages';
 import { ChevronRight, Plus, Settings as Gear } from 'lucide-react';
 import { useState } from 'react';
 import { Book3D, Empty, Pocket, SampleButton, TabBar } from '../components';
-import { backupDue, loadBackupState, snoozeBackup } from '../backupNow';
+import { loadBackupState, safetyNote, snoozeBackup } from '../backupNow';
 import { useBackupSave } from '../useBackupSave';
 import { accountsAvailable, signedIn } from '../account';
 import { hideKeepDataNote, keepDataNote } from '../keepData';
@@ -55,7 +56,10 @@ export function Home({ openAdd = false }: { openAdd?: boolean } = {}) {
 
   // A weekly nudge to save a backup file: everything lives on this phone only.
   const firstBookAt = books.length ? Math.min(...books.map((b) => b.createdAt)) : undefined;
-  const backupDays = data ? backupDue(data.backup, firstBookAt, Date.now()) : undefined;
+  const note = data ? safetyNote(data.backup, firstBookAt, data.keep.show && !keepHidden, Date.now()) : undefined;
+  const backupDays = note?.backupDays;
+  const keep = !!note?.keep;
+  const howToKeep = data?.keep.apple ? 'Add YoomiRead to your Home Screen (Share, then Add to Home Screen)' : 'Install YoomiRead from the browser menu';
 
   // Back after a few days away: an offer to be reminded where the story stood.
   const daysAway = current?.lastReadAt ? Math.floor((Date.now() - current.lastReadAt) / 86_400_000) : undefined;
@@ -98,42 +102,42 @@ export function Home({ openAdd = false }: { openAdd?: boolean } = {}) {
           </p>
         )}
 
-        {backupDays !== undefined && (
+        {(backupDays !== undefined || keep) && (
           <div className="backup-note glass" role="status">
-            <p>
-              <b>{data!.backup.lastAt ? `Last backup: ${backupDays} days ago.` : 'No backup yet.'}</b> Your books live on this phone only.
-            </p>
+            {backupDays !== undefined ? (
+              <p>
+                <b>{data!.backup.lastAt ? `Last backup: ${plural(backupDays, 'day')} ago.` : 'No backup yet.'}</b> Your books live on this phone only
+                {keep ? `, and ${data!.keep.apple ? 'Safari can clear them after 7 days without a visit' : 'your browser may clear them when space runs low'}. ${howToKeep}.` : '.'}
+              </p>
+            ) : (
+              <p>
+                <b>Keep your books safe.</b>{' '}
+                {data!.keep.apple ? 'Safari can clear what a website saves after 7 days without a visit' : 'Your browser may clear what this site saves when space runs low'}. {howToKeep}
+                {accountsAvailable ? ', or turn on sync.' : ', and save a backup now and then.'}
+              </p>
+            )}
             <div className="row">
-              <button type="button" className="pill-btn small" disabled={backup.saving} onClick={() => void backup.save()}>
-                {backup.saving ? 'Saving…' : 'Save a backup'}
-              </button>
-              <button type="button" className="link" onClick={() => void snoozeBackup()}>
-                Later
-              </button>
-            </div>
-          </div>
-        )}
-
-        {data?.keep.show && !keepHidden && (
-          <div className="backup-note glass" role="status">
-            <p>
-              <b>Keep your books safe.</b>{' '}
-              {data.keep.apple
-                ? 'Safari can clear what a website saves after 7 days without a visit. Add YoomiRead to your Home Screen (Share, then Add to Home Screen)'
-                : 'Your browser may clear what this site saves when space runs low. Install YoomiRead from the browser menu'}
-              {accountsAvailable ? ', or turn on sync.' : ', and save a backup now and then.'}
-            </p>
-            <div className="row">
-              <button
-                type="button"
-                className="link"
-                onClick={() => {
-                  setKeepHidden(true);
-                  void hideKeepDataNote();
-                }}
-              >
-                Got it
-              </button>
+              {backupDays !== undefined ? (
+                <>
+                  <button type="button" className="pill-btn small" disabled={backup.saving} onClick={() => void backup.save()}>
+                    {backup.saving ? 'Saving…' : 'Save a backup'}
+                  </button>
+                  <button type="button" className="link" onClick={() => void snoozeBackup()}>
+                    Later
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  className="link"
+                  onClick={() => {
+                    setKeepHidden(true);
+                    void hideKeepDataNote();
+                  }}
+                >
+                  Got it
+                </button>
+              )}
             </div>
           </div>
         )}

@@ -1,3 +1,4 @@
+import { plural } from '../plural';
 import { ANY_SOURCE, htmlLangOfText } from '../languages';
 import { picturePrompt } from '../art';
 import { genreOf, kindLabel, kindsShown } from '../genres';
@@ -8,7 +9,7 @@ import { readingLine } from '../world/visible';
 import { Check, Copy, ImagePlus, Lock, Plus, Search, Sparkles, Trash2, Unlock, X } from 'lucide-react';
 import { searchGlossary } from '../glossarySearch';
 import { useRef, useState } from 'react';
-import { Empty, Sheet, TopBar } from '../components';
+import { Gone, Empty, Sheet, TopBar } from '../components';
 import { db } from '../db';
 import { useLive } from '../hooks';
 import { shrinkImage } from '../images';
@@ -77,12 +78,7 @@ export function GlossaryPage({ bookId }: { bookId: string }) {
 
   if (book === undefined) return <TopBar back="library" />;
   if (!book) {
-    return (
-      <>
-        <TopBar back="library" />
-        <p className="empty">This book was deleted.</p>
-      </>
-    );
+    return <Gone>This book was deleted.</Gone>;
   }
 
   // An English book has no Chinese names and nothing to translate: the page is simply its cast.
@@ -96,9 +92,11 @@ export function GlossaryPage({ bookId }: { bookId: string }) {
   const others = approved.filter((g) => g.kind === kind);
   const readNumbers = (chapters ?? []).filter(isRead).map((c) => c.number);
   const newSince = new Map<number, number>();
-  // How many chapters an update would read (`chaptersToRead`), counted once for everyone at the same chapter.
+  // Chapters read since this profile was last updated, counted once for everyone at the same chapter. A profile that
+  // was never built from the chapters (from a guide, or none) has nothing to be behind on: every one said "600 new".
   const newFor = (g: GlossaryEntry) => {
     const upTo = coveredUpTo(g);
+    if (!upTo) return 0;
     if (!newSince.has(upTo)) newSince.set(upTo, readNumbers.filter((n) => n > upTo).length);
     return newSince.get(upTo)!;
   };
@@ -123,7 +121,7 @@ export function GlossaryPage({ bookId }: { bookId: string }) {
   // Entries from before the stricter rules: English words that are not from the Chinese text.
   async function removeEnglishOnly() {
     const junk = review.filter((g) => !ANY_SOURCE.test(g.original));
-    if (!junk.length || !confirm(`Remove ${junk.length} entries that are not written in the book's own language?`)) return;
+    if (!junk.length || !confirm(`Remove ${plural(junk.length, 'entry', 'entries')} not written in the book's own language?`)) return;
     await db.glossary.bulkDelete(junk.map((g) => g.id));
   }
 
@@ -161,7 +159,7 @@ export function GlossaryPage({ bookId }: { bookId: string }) {
           </>
         }
       />
-      <main className={`page cast${people.length ? ' has-bar' : ''}`}>
+      <main className="page cast">
         <header className="page-title">
           <div className="page-title-text">
             <h1>
@@ -220,6 +218,11 @@ export function GlossaryPage({ bookId }: { bookId: string }) {
 
         {kind === 'person' ? (
           <>
+            {people.length > 0 && (
+              <button type="button" className="cast-bar" onClick={() => setUpdating(true)}>
+                Choose who to update
+              </button>
+            )}
             {main.length > 0 && (
               <section>
                 <h2 className="cast-label">Main characters</h2>
@@ -229,8 +232,8 @@ export function GlossaryPage({ bookId }: { bookId: string }) {
                       <a className="cast-card" href={`#/character/${g.id}`}>
                         <span className="cast-card-in">
                           <Face entry={g} className="cast-face" line={line} lazy />
-                          {newFor(g) > 0 && <span className="cast-new">{newFor(g)} new ch.</span>}
                           <strong>{g.english}</strong>
+                          {newFor(g) > 0 && <span className="cast-new">{plural(newFor(g), 'new chapter')}</span>}
                         </span>
                       </a>
                     </li>
@@ -250,7 +253,7 @@ export function GlossaryPage({ bookId }: { bookId: string }) {
                           <strong>{g.english}</strong>
                           <span className="muted small">{g.profile?.line ?? g.note ?? (plain ? 'No profile yet' : g.original)}</span>
                         </span>
-                        {newFor(g) > 0 && g.profile && <span className="chip">{newFor(g)} new</span>}
+                        {newFor(g) > 0 && <span className="chip">{newFor(g)} new</span>}
                       </a>
                     </li>
                   ))}
@@ -287,11 +290,6 @@ export function GlossaryPage({ bookId }: { bookId: string }) {
         )}
       </main>
 
-      {people.length > 0 && (
-        <button type="button" className="cast-bar" onClick={() => setUpdating(true)}>
-          Choose who to update
-        </button>
-      )}
       {updating && <UpdateSheet book={book} chapters={chapters ?? []} people={people} onClose={() => setUpdating(false)} />}
       {open && <EntrySheet bookId={bookId} plain={plain} entry={open === 'new' ? undefined : open} onClose={() => setOpen(undefined)} />}
     </>

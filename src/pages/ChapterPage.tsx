@@ -1,3 +1,4 @@
+import { plural } from '../plural';
 import { LANGUAGES, sourceOf, TARGETS } from '../languages';
 import type { LookupLanguage } from '../dictionary';
 import { inOrder, useChapterOrder } from '../chapterOrder';
@@ -7,7 +8,7 @@ import { pictureBlob, usePictureUrl } from '../picture';
 import { AlertTriangle, BookOpen, Bookmark, Headphones, ChevronLeft, ChevronRight, Highlighter, Languages, Lightbulb, List, MessageCircle, Orbit, PenLine, Trash2, Type } from 'lucide-react';
 import '../world/world.css';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { OrderToggle, ProgressBar, Sheet, TopBar, Working } from '../components';
+import { Gone, OrderToggle, ProgressBar, Sheet, TopBar, Working } from '../components';
 import { db } from '../db';
 import { go, useLive } from '../hooks';
 import { titleOf, bookProgress, folderNames, formatDate, isRead, moveToShelf, needsTranslation, newId, readingMinutes, segmentText } from '../logic';
@@ -213,12 +214,7 @@ export function ChapterPage({ id }: { id: string }) {
 
   if (chapter === undefined) return <TopBar back="" />;
   if (!chapter) {
-    return (
-      <>
-        <TopBar back="library" />
-        <p className="empty">This chapter was deleted.</p>
-      </>
-    );
+    return <Gone>This chapter was deleted.</Gone>;
   }
 
   // A book that holds every volume in one file: the volume this chapter opens or closes (src/volumes.ts).
@@ -530,7 +526,7 @@ export function ChapterPage({ id }: { id: string }) {
         <footer className={`reader-foot${barsAway ? ' away' : ''}`}>
           {(highlights.length > 0 || comments.length > 0) && (
             <button type="button" className="notes-pill" onClick={() => setSheet('notes')}>
-              <Highlighter size={14} /> {highlights.length + comments.length} notes
+              <Highlighter size={14} /> {plural(highlights.length + comments.length, 'note')}
             </button>
           )}
           <ProgressBar value={scroll} label="Chapter progress" />

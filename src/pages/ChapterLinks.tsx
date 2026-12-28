@@ -1,3 +1,4 @@
+import { plural } from '../plural';
 import { useEffect, useRef, useState } from 'react';
 import { Sheet } from '../components';
 import { db } from '../db';
@@ -356,7 +357,7 @@ export function ChapterLinks({
       ) : (
         <div className="form">
           <p className="small">
-            <b>{list.length} chapters found</b>
+            <b>{plural(list.length, 'chapter')} found</b>
             {added ? `, ${added} already in this book` : ''}. Chapters are read one at a time, with a short pause. Keep the app open while it works.
           </p>
 

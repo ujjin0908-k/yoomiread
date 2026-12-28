@@ -1,3 +1,4 @@
+import { plural } from '../plural';
 import { FileUp } from 'lucide-react';
 import { useState } from 'react';
 import { chaptersWithoutText, fillFromDrafts, readBookFile } from '../fillText';
@@ -21,8 +22,8 @@ export function FillText({ bookId }: { bookId: string }) {
       const { filled, stillEmpty } = await fillFromDrafts(bookId, drafts);
       setStatus(
         stillEmpty
-          ? `Filled ${filled} chapters. ${stillEmpty} still have no text: the file may be a different edition.`
-          : `Filled ${filled} chapters. Your notes and progress are as they were.`,
+          ? `Filled ${plural(filled, 'chapter')}. ${stillEmpty} still have no text: the file may be a different edition.`
+          : `Filled ${plural(filled, 'chapter')}. Your notes and progress are as they were.`,
       );
     } catch (e) {
       setStatus(e instanceof Error ? e.message : 'Could not read that file.');

@@ -1,7 +1,7 @@
 import { htmlLangOf } from '../languages';
 import { ArrowRight } from 'lucide-react';
 import { useState } from 'react';
-import { Empty, PageTitle, TopBar } from '../components';
+import { Gone, Empty, PageTitle, TopBar } from '../components';
 import { db } from '../db';
 import { useLive } from '../hooks';
 import { folderNames, formatDate } from '../logic';
@@ -24,12 +24,7 @@ export function BookQuotesPage({ bookId }: { bookId: string }) {
   const [folder, setFolder] = useState<string>();
   if (book === undefined) return <TopBar back={`book/${bookId}`} />;
   if (!book) {
-    return (
-      <>
-        <TopBar back="library" />
-        <p className="empty">This book was deleted.</p>
-      </>
-    );
+    return <Gone>This book was deleted.</Gone>;
   }
   const quotes = (notes ?? []).filter((n) => n.kind === 'highlight' && n.quote).sort((a, b) => b.createdAt - a.createdAt);
   const number = new Map((chapters ?? []).map((c) => [c.id, c.number]));
@@ -89,12 +84,7 @@ export function QuoteCard({ id }: { id: string }) {
   if (!quotes) return <TopBar back="" />;
   // Loaded, but this quote is gone.
   if (!item) {
-    return (
-      <>
-        <TopBar back="" />
-        <p className="empty">This quote was deleted.</p>
-      </>
-    );
+    return <Gone>This quote was deleted.</Gone>;
   }
   const { note, book, chapter } = item;
   const text = note.quote ?? '';
