@@ -605,3 +605,11 @@ Read `CLAUDE.md` before changing anything: it asks to keep the vault status note
 - `plural()` in `src/plural.ts` for every "1 note / 2 notes". `Gone` in `components.tsx` for anything deleted.
 - Cast page: "new chapters" shows only for a profile that was built from chapters, under the name. "Choose who to update" is in the page, not fixed.
 - Home has one card for backup and keeping books safe (`safetyNote`); after "Later" or a backup it is quiet for a day.
+
+## Rate limits (2026-12-28)
+- `functions/api/_middleware.ts` runs before every `/api/` route and refuses a connection that asks too often (429 with `Retry-After`). Rules in
+  `src/server/rateLimit.ts`, per connection per minute: page reader 120, AI 60, account 5, everything else 30.
+- Why in code: Cloudflare's rate limit rules need a domain of our own, and its rate limit binding is not documented for Pages. Counts live in memory and in
+  Cloudflare's cache per location, so the limit is approximate. With an own domain, add the one free Cloudflare rule on `/api/` as well.
+- It does not stop an attack from many places, and refused requests still use the free plan's 100,000 server requests a day.
+- The app waits as long as `Retry-After` says (`src/retryAfter.ts`), so a long import or translation carries on by itself.

@@ -1,7 +1,18 @@
+import { retryAfterMs } from '../retryAfter';
 import type { DraftChapter } from './chapters';
 
 export const NO_CONNECTION = 'No connection to the app\'s server.';
 export const DROPPED = 'The connection dropped while the page was coming in.';
+
+/** The app's server asked to slow down; `waitMs` is when it will answer again. */
+export class SlowDown extends Error {
+  constructor(
+    message: string,
+    readonly waitMs: number,
+  ) {
+    super(message);
+  }
+}
 
 /** Asks the site's page through the app's own server, which only reads the sites it allows. */
 export async function fetchPage(url: string): Promise<{ url: string; html: string }> {
@@ -14,6 +25,8 @@ export async function fetchPage(url: string): Promise<{ url: string; html: strin
   // A body that stops halfway (the phone lost its connection, or the app went to the background) is not JSON.
   const body = (await res.json().catch(() => undefined)) as { url?: string; html?: string; error?: string } | undefined;
   if (!body) throw new Error(res.ok ? DROPPED : `The app's server answered ${res.status}.`);
+  const waitMs = retryAfterMs(res);
+  if (waitMs) throw new SlowDown(body.error ?? 'Too many requests at once.', waitMs);
   if (!res.ok || typeof body.html !== 'string') throw new Error(body.error ?? 'Could not read that page.');
   return { url: body.url ?? url, html: body.html };
 }
