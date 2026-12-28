@@ -3103,6 +3103,9 @@ html[data-reader='night'] { background: #161614; }
 }
 
 .crash h1 {
+  font-family: var(--display);
+  font-weight: 800;
+  letter-spacing: -0.03em;
   font-size: 1.9rem;
   line-height: 1.1;
 }
