@@ -6,21 +6,19 @@ import { BackdropPicker } from './BackdropPicker';
 import { pictureBlob, usePictureUrl } from '../picture';
 import { AlertTriangle, BookOpen, Bookmark, Headphones, ChevronLeft, ChevronRight, Highlighter, Languages, Lightbulb, List, MessageCircle, Orbit, PenLine, Trash2, Type } from 'lucide-react';
 import '../world/world.css';
-import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { OrderToggle, ProgressBar, Sheet, TopBar, Working } from '../components';
 import { db } from '../db';
 import { go, useLive } from '../hooks';
-import { titleOf, bookProgress, folderNames, formatDate, isRead, moveToShelf, needsTranslation, newId, paragraphs, readingMinutes, segmentText, speakersFrom, speakersOfChapter, fromLabels, type Speaker } from '../logic';
+import { titleOf, bookProgress, folderNames, formatDate, isRead, moveToShelf, needsTranslation, newId, readingMinutes, segmentText } from '../logic';
 import { QuickDefinition, WordSheet } from './WordSheet';
 import { GlossaryCard, StoryPicture } from './GlossaryCard';
 import { FixLine } from './FixLine';
 import { ReadAloudBar, usePlayer } from '../speech/ReadAloud';
 import { loadReadAloud, notice as readAloudNotice, startReading, stop as stopReading, wantNext } from '../speech/player';
-import { scenesFor } from '../scenes';
-import { withShortNames } from '../shortNames';
+import { chapterNames } from '../chapterNames';
 import { sceneCast, type SceneCast } from '../sceneCast';
-import { nameFinder } from '../world/seen';
-import { atLine, pictureAt } from '../stages';
+import { atLine } from '../stages';
 import { glossaryFor } from '../glossaryMatch';
 import { Mascot } from '../mascot/Mascot';
 import { BuddyChapter } from '../buddy/BuddyChapter';
@@ -89,8 +87,6 @@ export function ChapterPage({ id }: { id: string }) {
   const textRef = useRef<HTMLDivElement>(null);
   // The first paragraph on screen, for the scene's cast row.
   const [topPara, setTopPara] = useState(0);
-  // Who is named in each paragraph, kept while the chapter text and the cast stay the same.
-  const namedCache = useRef<{ key: string; named: string[][] }>();
 
   useReadingSession(chapter, book);
   const aheadStatus = useTranslateAhead(chapter, book);
@@ -195,6 +191,26 @@ export function ChapterPage({ id }: { id: string }) {
     return () => document.removeEventListener('selectionchange', onSelect);
   }, []);
 
+  const view: View = chosenView ?? (translation ? 'translation' : 'original');
+  const shown = view === 'translation' && translation ? translation.text : text;
+  // Finding every name in the chapter is slow with a big glossary, and this page draws again on every scroll step: it
+  // is worked out once, and again only when the text, the glossary or the Look settings change (src/chapterNames.ts).
+  const chapterNumber = chapter?.number;
+  const { people, shownParas, scenes, speakerIds, faces, named } = useMemo(
+    () =>
+      chapterNames({
+        text: shown,
+        glossary: glossary ?? [],
+        labels: translation?.speakers,
+        narrator: book?.narrator,
+        chapterNumber,
+        storyPictures: prefs.storyPictures,
+        lineFaces: prefs.lineFaces,
+        sceneCast: prefs.sceneCast,
+      }),
+    [shown, glossary, translation?.speakers, book?.narrator, chapterNumber, prefs.storyPictures, prefs.lineFaces, prefs.sceneCast],
+  );
+
   if (chapter === undefined) return <TopBar back="" />;
   if (!chapter) {
     return (
@@ -205,47 +221,12 @@ export function ChapterPage({ id }: { id: string }) {
     );
   }
 
-  const view: View = chosenView ?? (translation ? 'translation' : 'original');
   // A book that holds every volume in one file: the volume this chapter opens or closes (src/volumes.ts).
   const volume = volumeMarks(book?.volumes, chapter);
-  const shown = view === 'translation' && translation ? translation.text : text;
   const english = view === 'translation' && !!translation && needsTranslation(book, text);
   const highlights = (notes ?? []).filter((n) => n.kind === 'highlight' && (n.on ?? 'original') === view);
-  // Everyone in the cast is a possible speaker, so a line by someone without a picture never gets someone else's face.
-  // Each person also goes by their short name: most lines say "Klein", not "Klein Moretti" (src/shortNames.ts).
-  const okEntries = (glossary ?? []).filter((g) => g.status === 'ok');
-  // A short name that this chapter also uses as an everyday word ("Just", "Will") is left out.
-  const people = withShortNames(okEntries, shown ?? '').filter((g) => g.kind === 'person');
-  const speakers: Speaker[] = speakersFrom(people);
-  // The picture book: a place, god or group with a picture is shown big after the paragraph that first names it.
-  const scenes = shown && prefs.storyPictures ? scenesFor(paragraphs(shown).map((x) => x.text), glossary ?? []) : [];
-  // Who speaks each paragraph, reading the chapter in order so "he said" and back-and-forth lines find their speaker.
-  const shownParas = shown ? paragraphs(shown) : [];
-  const followed = speakersOfChapter(
-    shownParas.map((x) => x.text),
-    speakers.map((s) => ({ ...s, gender: people.find((g) => g.id === s.id)?.gender })),
-    book?.narrator,
-    (glossary ?? []).filter((g) => g.kind !== 'person').flatMap((g) => [g.english, ...(g.aliases ?? [])]),
-  );
-  // The translator's labels, when this translation has them: they line up with the original's paragraphs too, as
-  // long as the counts match (one paragraph of the original becomes one of the translation).
-  const labels = translation?.speakers?.length === shownParas.length ? translation.speakers : undefined;
-  const speakerIds = labels ? fromLabels(labels, speakers, book?.narrator, followed) : followed;
-  // A face beside each line, when chosen in Look. Each face is the look the character has in this chapter (src/stages.ts).
-  const faces = speakerIds.map((sid) => {
-    const g = prefs.lineFaces ? (glossary ?? []).find((p) => p.id === sid) : undefined;
-    return g && pictureAt(g, chapter.number) ? atLine(g, chapter.number) : undefined;
-  });
   // The scene's cast: everyone named or speaking around the paragraphs on screen (src/sceneCast.ts).
-  const namedKey = `${view}|${shown?.length ?? 0}|${shown?.slice(0, 40)}|${people.map((g) => `${g.id}:${(g.aliases ?? []).length}`).join(',')}`;
-  if (prefs.sceneCast && namedCache.current?.key !== namedKey) {
-    // Every name is looked for, so a longer one wins: "Eternal Blazing Sun" is the god, not Danitz ("Blazing").
-    // Then only the people are kept.
-    const find = nameFinder([...people, ...okEntries.filter((g) => g.kind !== 'person')], { short: false });
-    const isPerson = new Set(people.map((g) => g.id));
-    namedCache.current = { key: namedKey, named: shownParas.map((x) => [...find(x.text)].filter((pid) => isPerson.has(pid))) };
-  }
-  const cast: SceneCast = prefs.sceneCast && namedCache.current ? sceneCast(namedCache.current.named, speakerIds, topPara) : { ids: [] };
+  const cast: SceneCast = named ? sceneCast(named, speakerIds, topPara) : { ids: [] };
   const castPeople = cast.ids.map((cid) => (glossary ?? []).find((g) => g.id === cid)).filter((g): g is GlossaryEntry => !!g);
   const comments = (notes ?? []).filter((n) => n.kind === 'chapter');
   // A name in the glossary was selected: the bar offers its short explanation instead of the dictionary.
