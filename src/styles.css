@@ -3088,3 +3088,43 @@ html[data-reader='night'] { background: #161614; }
 .scene-face.speaking span {
   color: var(--ink);
 }
+
+/* ---------- Crash screen (src/CrashScreen.tsx) ---------- */
+
+.crash {
+  display: flex;
+  min-height: 100vh;
+  min-height: 100dvh;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  text-align: center;
+}
+
+.crash h1 {
+  font-size: 1.9rem;
+  line-height: 1.1;
+}
+
+.crash p {
+  margin: 0;
+}
+
+.crash-actions {
+  display: flex;
+  width: 100%;
+  max-width: 320px;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.crash details {
+  color: var(--muted);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.crash summary {
+  padding: 10px;
+}

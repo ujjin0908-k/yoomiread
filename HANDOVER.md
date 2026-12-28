@@ -580,3 +580,11 @@ Read `CLAUDE.md` before changing anything: it asks to keep the vault status note
     for the one book shown: 19–81 ms.
   - The Ask tab is now a conversation: a row of covers to pick the book, the cat's bubbles and mine, starter questions
     in one row, and the question box held just above the tab bar. The talk is kept per book while the app is open.
+
+## Refinement round, part 1 (2026-12-28)
+- **Smooth scrolling in the reader:** `src/chapterNames.ts` finds the people, speakers, scene pictures and faces of a chapter once
+  (`useMemo` in `ChapterPage.tsx`). The page draws again on every scroll step, so never look for names while drawing it.
+- **Crash screen:** `CrashGuard` in `src/CrashScreen.tsx` wraps the app in `main.tsx`: load again, go to Home, save a backup.
+- **No compiled `.js` next to the source.** Vite and Vitest pick a `.js` file over the `.ts` one, so the copies were what went live.
+  They are deleted and ignored by git, and `tsconfig.json` has `noEmit`, so `tsc` no longer writes them. `src/sw.js` is the only
+  hand-written one.
