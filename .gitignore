@@ -5,3 +5,8 @@ relay/.env
 .env
 .env.*
 !.env.example
+# Compiled copies of the source. The build would pick them over the .ts files.
+/src/**/*.js
+!/src/sw.js
+/netlify/**/*.js
+*.tsbuildinfo

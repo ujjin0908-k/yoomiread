@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+import { CrashGuard } from './CrashScreen';
 import { initMotion } from './motion';
 import { startAccount } from './account';
 import './styles.css';
@@ -26,7 +27,9 @@ void startAccount().then(() => import('./syncRun').then(({ startSync }) => start
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <CrashGuard>
+      <App />
+    </CrashGuard>
   </StrictMode>,
 );
 
