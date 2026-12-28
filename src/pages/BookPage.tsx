@@ -1,3 +1,4 @@
+import { InChunks } from '../InChunks';
 import { BOOK_LANGUAGES, htmlLangOf, htmlLangOfText, ANY_SOURCE, sourceOf, targetOf, TARGETS, type TargetLanguage } from '../languages';
 import { BackdropPicker } from './BackdropPicker';
 import { inOrder, useChapterOrder } from '../chapterOrder';
@@ -107,7 +108,9 @@ export function BookPage({ id, sub }: { id: string; sub?: string }) {
   const p = progress(list);
   const pct = bookProgress(book, list);
   const next = continueChapter(book, list);
-  const notesFor = (chapterId: string) => (notes ?? []).filter((n) => n.chapterId === chapterId && n.kind !== 'theory').length;
+  const noteCounts = new Map<string, number>();
+  for (const n of notes ?? []) if (n.kind !== 'theory') noteCounts.set(n.chapterId, (noteCounts.get(n.chapterId) ?? 0) + 1);
+  const notesFor = (chapterId: string) => noteCounts.get(chapterId) ?? 0;
   const theories = (notes ?? []).filter((n) => n.kind === 'theory');
   const openTheories = theories.filter((n) => !n.verdict).length;
   const highlights = (notes ?? []).filter((n) => n.kind === 'highlight').length;
@@ -406,7 +409,7 @@ export function BookPage({ id, sub }: { id: string; sub?: string }) {
             <p className="muted">Add chapters one by one, or paste a novel's contents page link to add many at once.</p>
           )}
           <ul className="chapter-list">
-            {inOrder(list, order).map((c) => (
+            <InChunks key={order} items={inOrder(list, order)} rowHeight={53}>{(c) => (
               <li key={c.id}>
                 <button
                   type="button"
@@ -444,7 +447,7 @@ export function BookPage({ id, sub }: { id: string; sub?: string }) {
                   </span>
                 </a>
               </li>
-            ))}
+            )}</InChunks>
           </ul>
         </section>
 

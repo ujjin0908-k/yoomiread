@@ -588,3 +588,12 @@ Read `CLAUDE.md` before changing anything: it asks to keep the vault status note
 - **No compiled `.js` next to the source.** Vite and Vitest pick a `.js` file over the `.ts` one, so the copies were what went live.
   They are deleted and ignored by git, and `tsconfig.json` has `noEmit`, so `tsc` no longer writes them. `src/sw.js` is the only
   hand-written one.
+
+## Refinement round, part 2 (2026-12-28)
+- **Long chapter lists** are drawn 40 rows at a time near the screen (`src/InChunks.tsx`); a drawn piece stays.
+- **World:** opens from the saved first-seen scan without reading the translations; the full check runs 2.5 s later and redoes the scan
+  if a translation changed (`src/world/load.ts`). Pictures load six at a time, main cast first. Timeline and cast faces load near the screen.
+- **What is still slow, and why:** reading a big guide's glossary takes about 600 ms (CPU slowed 4×), as each entry holds its picture
+  (41 MB in Lord of Mysteries). Only a separate pictures table would fix it: a database upgrade that also touches backup and sync.
+- `useLive` keeps the `world` and `glossary` of one book only, to save memory.
+- The reader's cat sits small in the footer below 860 px, and grows when tapped or cross (`.mascot.big`).

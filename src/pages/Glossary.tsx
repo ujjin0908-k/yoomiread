@@ -14,8 +14,8 @@ import { useLive } from '../hooks';
 import { shrinkImage } from '../images';
 import { toPicture, usePictureUrl, type Picture } from '../picture';
 import { useNearScreen } from '../nearScreen';
-import { needsTranslation, newId } from '../logic';
-import { chaptersToRead } from '../translate/profiles';
+import { isRead, needsTranslation, newId } from '../logic';
+import { coveredUpTo } from '../translate/profiles';
 import { NewPeopleSearch, UpdateSheet } from './Character';
 import { loadSettings, modelFor, scanGlossary } from '../translate/run';
 import type { Book, Gender, GlossaryEntry, GlossaryKind } from '../types';
@@ -52,19 +52,21 @@ export function toneOf(name: string): string {
 }
 
 /** A character's face: their picture (the one for `line`, when given), or their initials on their own colour. */
-export function Face({ entry, className = '', line }: { entry: GlossaryEntry; className?: string; line?: number }) {
-  const url = usePictureUrl(line === undefined ? entry.picture : pictureAt(entry, line));
+export function Face({ entry, className = '', line, lazy }: { entry: GlossaryEntry; className?: string; line?: number; /** In a long list: the picture is read only near the screen. */ lazy?: boolean }) {
+  const [slot, near] = useNearScreen<HTMLSpanElement>();
+  const url = usePictureUrl(lazy && !near ? undefined : line === undefined ? entry.picture : pictureAt(entry, line));
   return (
-    <span className={`face ${url ? '' : toneOf(entry.english)} ${className}`} aria-hidden="true">
+    <span ref={lazy ? slot : undefined} className={`face ${url ? '' : toneOf(entry.english)} ${className}`} aria-hidden="true">
       {url ? <img src={url} alt="" /> : <b>{initials(entry.english)}</b>}
     </span>
   );
 }
 
 export function GlossaryPage({ bookId }: { bookId: string }) {
-  const book = useLive(async () => (await db.books.get(bookId)) ?? null, [bookId]);
-  const entries = useLive(() => db.glossary.where('bookId').equals(bookId).toArray(), [bookId]);
-  const chapters = useLive(() => db.chapters.where('bookId').equals(bookId).toArray(), [bookId]);
+  // Remembered, so coming back from a character shows the cast at once.
+  const book = useLive(async () => (await db.books.get(bookId)) ?? null, [bookId], 'book');
+  const entries = useLive(() => db.glossary.where('bookId').equals(bookId).toArray(), [bookId], 'glossary');
+  const chapters = useLive(() => db.chapters.where('bookId').equals(bookId).toArray(), [bookId], 'book-chapters-any');
   const [open, setOpen] = useState<GlossaryEntry | 'new'>();
   const [kind, setKind] = useState<GlossaryKind>('person');
   const [updating, setUpdating] = useState(false);
@@ -92,7 +94,14 @@ export function GlossaryPage({ bookId }: { bookId: string }) {
   const main = people.filter((g) => g.role === 'main');
   const side = people.filter((g) => g.role !== 'main');
   const others = approved.filter((g) => g.kind === kind);
-  const newFor = (g: GlossaryEntry) => chaptersToRead(chapters ?? [], g).length;
+  const readNumbers = (chapters ?? []).filter(isRead).map((c) => c.number);
+  const newSince = new Map<number, number>();
+  // How many chapters an update would read (`chaptersToRead`), counted once for everyone at the same chapter.
+  const newFor = (g: GlossaryEntry) => {
+    const upTo = coveredUpTo(g);
+    if (!newSince.has(upTo)) newSince.set(upTo, readNumbers.filter((n) => n > upTo).length);
+    return newSince.get(upTo)!;
+  };
   // Faces show each character's look at my reading line (src/stages.ts).
   const line = readingLine(book, chapters ?? []);
 
@@ -219,7 +228,7 @@ export function GlossaryPage({ bookId }: { bookId: string }) {
                     <li key={g.id}>
                       <a className="cast-card" href={`#/character/${g.id}`}>
                         <span className="cast-card-in">
-                          <Face entry={g} className="cast-face" line={line} />
+                          <Face entry={g} className="cast-face" line={line} lazy />
                           {newFor(g) > 0 && <span className="cast-new">{newFor(g)} new ch.</span>}
                           <strong>{g.english}</strong>
                         </span>
@@ -236,7 +245,7 @@ export function GlossaryPage({ bookId }: { bookId: string }) {
                   {side.map((g) => (
                     <li key={g.id}>
                       <a className="cast-row glass" href={`#/character/${g.id}`}>
-                        <Face entry={g} className="cast-row-face" line={line} />
+                        <Face entry={g} className="cast-row-face" line={line} lazy />
                         <span className="g-names">
                           <strong>{g.english}</strong>
                           <span className="muted small">{g.profile?.line ?? g.note ?? (plain ? 'No profile yet' : g.original)}</span>
@@ -301,7 +310,7 @@ function SearchResults({ found, genre, line, plain, onOpen }: { found: GlossaryE
         {found.map((g) => {
           const inside = (
             <>
-              <Face entry={g} className="cast-row-face" line={line} />
+              <Face entry={g} className="cast-row-face" line={line} lazy />
               <span className="g-names">
                 <strong>{g.english}</strong>
                 <span className="muted small">

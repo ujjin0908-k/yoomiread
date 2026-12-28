@@ -596,8 +596,8 @@ button {
 
 .cover-author {
   font-family: var(--sans);
-  font-size: 0.55rem;
-  letter-spacing: 0.12em;
+  font-size: 0.7rem;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   opacity: 0.85;
 }
@@ -1874,7 +1874,7 @@ button {
 
 .axis {
   fill: var(--muted);
-  font-size: 9px;
+  font-size: 11px;
   font-family: var(--sans);
 }
 
@@ -3130,4 +3130,82 @@ html[data-reader='night'] { background: #161614; }
 
 .crash summary {
   padding: 10px;
+}
+
+/* ---------- A piece of a long list that is not drawn yet (src/InChunks.tsx) ---------- */
+
+.chapter-list li.chunk-gap {
+  border: 0;
+}
+
+/* ---------- Small screens and small buttons ---------- */
+
+/* Narrow phones: the reader's six buttons ran over the Back button. */
+@media (max-width: 379px) {
+  .reader-page .topbar {
+    gap: 4px;
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+  .reader-page .topbar-right {
+    gap: 0;
+  }
+}
+@media (max-width: 345px) {
+  .reader-page .topbar-right .round-btn {
+    width: 42px;
+  }
+  .reader-foot .foot-row {
+    gap: 8px;
+    font-size: 0.72rem;
+    white-space: nowrap;
+  }
+}
+
+/* The cat sits in the reader's footer, not on the story. */
+@media (max-width: 860px) {
+  .mascot:not(.big) {
+    left: 8px;
+    bottom: calc(env(safe-area-inset-bottom) + 4px);
+  }
+  .mascot:not(.big) .wizard-wrap,
+  .mascot:not(.big) .wizard {
+    width: 64px !important;
+    height: 64px !important;
+  }
+  .reader-foot {
+    box-sizing: border-box;
+    min-height: calc(env(safe-area-inset-bottom) + 72px);
+    padding-top: 24px;
+    padding-left: 82px;
+  }
+}
+
+/* Small marks keep their look; the area that takes the tap is a fingertip wide. */
+.check {
+  position: relative;
+}
+.check::after {
+  content: '';
+  position: absolute;
+  inset: -12px -10px;
+}
+.backup-note .link {
+  min-height: 44px;
+  padding: 0 12px;
+}
+.backup-note .link:only-child {
+  padding-left: 0;
+}
+.theory-actions .link {
+  justify-content: center;
+}
+.ask-link {
+  margin: -6px 0 -12px;
+  padding: 12px 12px 12px 0;
+}
+.model-row .radio {
+  min-width: 44px;
+  min-height: 44px;
+  box-sizing: border-box;
 }

@@ -5,6 +5,7 @@ import { NeedAI, Sheet } from '../components';
 import { db } from '../db';
 import { go, useLive } from '../hooks';
 import { motionOk } from '../motion';
+import { useNearScreen } from '../nearScreen';
 import { usePictureUrl } from '../picture';
 import { chapterBefore } from '../trail';
 import { formatCost } from '../translate/prompt';
@@ -226,11 +227,15 @@ export function WorldPage({ bookId, tab: firstTab }: { bookId: string; tab?: str
 
 /** A face for the cards: the picture, or initials on a quiet ground. */
 export function Face({ entry, size = 44 }: { entry: WorldEntry; size?: number }) {
-  const url = usePictureUrl(entry.picture, entry.id);
+  // Only near the screen: the timeline of a long book has hundreds of faces.
+  const [slot, near] = useNearScreen<HTMLElement>();
+  const wasNear = useRef(false);
+  if (near) wasNear.current = true;
+  const url = usePictureUrl(wasNear.current ? entry.picture : undefined, entry.id);
   return url ? (
-    <img className="world-face" src={url} alt="" width={size} height={size} />
+    <img ref={slot} className="world-face" src={url} alt="" width={size} height={size} />
   ) : (
-    <span className={`world-face world-face-${entry.kind}`} style={{ width: size, height: size, fontSize: size * 0.36 }} aria-hidden="true">
+    <span ref={slot} className={`world-face world-face-${entry.kind}`} style={{ width: size, height: size, fontSize: size * 0.36 }} aria-hidden="true">
       {entry.kind === 'person' ? initials(entry.english) : { god: '✦', group: '⚑', term: '◆', place: '⌂' }[entry.kind]}
     </span>
   );

@@ -108,8 +108,9 @@ export function useDark(): boolean {
 }
 
 /**
- * The pictures of these entries, ready to draw on a canvas. They load in the background; `onReady` is called as each
- * arrives so the canvas can draw again. Addresses are released when the page closes.
+ * The pictures of these entries, ready to draw on a canvas. They load in the background, a few at a time and the main
+ * cast first, so the page opens before hundreds of pictures are read; `onReady` is called as each arrives so the canvas
+ * can draw again. Addresses are released when the page closes.
  */
 export function useFaces(entries: GlossaryEntry[], onReady: () => void): Map<string, HTMLImageElement> {
   const faces = useRef(new Map<string, HTMLImageElement>());
@@ -118,23 +119,42 @@ export function useFaces(entries: GlossaryEntry[], onReady: () => void): Map<str
   // The picture can change with the chapter (src/stages.ts), not only when the entry is saved.
   const key = entries.map((e) => `${e.id}:${e.picture ? `${e.updatedAt}:${pictureSize(e.picture)}` : ''}`).join('|');
   useEffect(() => {
+    const loading = new Map<string, HTMLImageElement>();
     const urls: string[] = [];
     // The same map throughout, so a canvas that holds on to it sees pictures as they arrive.
     const next = faces.current;
     next.clear();
-    for (const e of entries) {
-      const blob = pictureBlob(e.picture);
-      if (!blob) continue;
+    const queue = entries.filter((e) => e.picture).sort((a, b) => Number(b.role === 'main') - Number(a.role === 'main'));
+    const loadNext = () => {
+      const e = queue.shift();
+      const blob = pictureBlob(e?.picture);
+      if (!e || !blob) return;
       const url = URL.createObjectURL(blob);
       urls.push(url);
       const img = new Image();
+      loading.set(url, img);
       img.onload = () => {
+        loading.delete(url);
         next.set(e.id, img);
         ready.current();
+        loadNext();
+      };
+      img.onerror = () => {
+        loading.delete(url);
+        loadNext();
       };
       img.src = url;
-    }
-    return () => urls.forEach((u) => URL.revokeObjectURL(u));
+    };
+    for (let i = 0; i < 6; i++) loadNext();
+    return () => {
+      queue.length = 0;
+      // Stop the ones still on their way first: an address let go too early shows as a failed picture.
+      for (const img of loading.values()) {
+        img.onload = img.onerror = null;
+        img.removeAttribute('src');
+      }
+      urls.forEach((u) => URL.revokeObjectURL(u));
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
   return faces.current;

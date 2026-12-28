@@ -5,6 +5,13 @@ import { afterPageChange, animatePage, markIntent, navKind } from './motion';
 
 /** The last result of each named query, so a page opened again shows its data at once. */
 const remembered = new Map<string, unknown>();
+/** Big ones (a guide's pictures come to tens of megabytes): only the book opened last is kept. */
+const ONE_BOOK = new Set(['world', 'glossary']);
+function remember(id: string, value: unknown): void {
+  const key = id.slice(0, id.indexOf('|'));
+  if (ONE_BOOK.has(key)) for (const other of remembered.keys()) if (other !== id && other.startsWith(`${key}|`)) remembered.delete(other);
+  remembered.set(id, value);
+}
 const idFor = (key: string, deps: unknown[]) => `${key}|${deps.map(String).join('|')}`;
 
 /** Runs a named query once and keeps its result, so the page that uses it opens complete the first time too. */
@@ -12,7 +19,7 @@ export async function rememberAhead<T>(key: string, query: () => Promise<T>, dep
   const id = idFor(key, deps);
   if (remembered.has(id)) return;
   try {
-    remembered.set(id, await query());
+    remember(id, await query());
   } catch {
     // Only a head start: the page reads it again anyway.
   }
@@ -33,7 +40,7 @@ export function useLive<T>(query: () => Promise<T>, deps: unknown[], key?: strin
     const sub = liveQuery(query).subscribe({
       next: (fresh) => {
         const hadOne = id !== undefined && remembered.has(id);
-        if (id) remembered.set(id, fresh);
+        if (id) remember(id, fresh);
         const apply = () => live && setValue(fresh);
         if (hadOne) afterPageChange(apply);
         else apply();

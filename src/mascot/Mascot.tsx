@@ -40,8 +40,9 @@ export function Mascot({ book, chapter, away }: { book: Book; chapter: Chapter; 
   }
 
   return (
+    // On a phone he sits small in the footer, clear of the text, and is full size when tapped or cross (styles.css).
     // He steps aside with the bars while reading, unless his bubble is open or he is cross about something.
-    <div className={`mascot${away && !open && mood !== 'angry' ? ' away' : ''}`}>
+    <div className={`mascot${away && !open && mood !== 'angry' ? ' away' : ''}${open || mood === 'angry' ? ' big' : ''}`}>
       <button
         type="button"
         className={`mascot-btn${poked ? ' poked' : ''}`}

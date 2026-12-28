@@ -6,7 +6,7 @@ import { applyGuide, parseGuide } from '../guides';
 import type { Book, Chapter, GlossaryEntry, Note, WorldEvent, WorldLink } from '../types';
 import { firstSeen, nameFinder } from './seen';
 import { readingLine, worldAt } from './visible';
-import { loadWorld } from './load';
+import { CHECK_AFTER_MS, loadWorld } from './load';
 
 const entry = (id: string, english: string, extra: Partial<GlossaryEntry> = {}): GlossaryEntry => ({
   id,
@@ -217,6 +217,18 @@ describe('the world from the database', () => {
     await db.setText(chapter(2), 'Cheng Shi lied to Xiao Qi, at length.');
     const w = (await loadWorld('b'))!;
     expect(w.entries.map((e) => e.id).sort()).toEqual(['cs', 'hc', 'xq']);
+  });
+
+  it('opens from the saved scan, then notices a translation that changed', async () => {
+    const translation = (text: string) => ({ chapterId: 'c1', bookId: 'b', text, model: 'm', createdAt: 1 });
+    const names = async () => (await loadWorld('b'))!.entries.map((e) => e.id).sort();
+    await db.translations.put(translation('Nobody was there.'));
+    expect(await names()).toEqual(['cs', 'hc']);
+    await new Promise((r) => setTimeout(r, 20));
+    await db.translations.put(translation('Nobody was there but Xiao Qi.'));
+    expect(await names()).toEqual(['cs', 'hc']);
+    await new Promise((r) => setTimeout(r, CHECK_AFTER_MS + 200));
+    expect(await names()).toEqual(['cs', 'hc', 'xq']);
   });
 
   it('a guide adds nested places, links and events once, by any name', async () => {
