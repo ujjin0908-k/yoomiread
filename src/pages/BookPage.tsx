@@ -1,3 +1,4 @@
+import { plural } from '../plural';
 import { InChunks } from '../InChunks';
 import { BOOK_LANGUAGES, htmlLangOf, htmlLangOfText, ANY_SOURCE, sourceOf, targetOf, TARGETS, type TargetLanguage } from '../languages';
 import { BackdropPicker } from './BackdropPicker';
@@ -8,7 +9,7 @@ import { accountsAvailable, signedIn } from '../account';
 import { shareFinished } from '../friends/friends';
 import { RecommendSheet } from '../friends/Recommend';
 import { useEffect, useRef, useState } from 'react';
-import { Book3D, Cover, OrderToggle, ProgressBar, Sheet, Stars, TopBar, Working } from '../components';
+import { Gone, Book3D, Cover, OrderToggle, ProgressBar, Sheet, Stars, TopBar, Working } from '../components';
 import { toPicture } from '../picture';
 import { coverFromLink } from '../import/cover';
 import { features } from '../edition';
@@ -96,12 +97,7 @@ export function BookPage({ id, sub }: { id: string; sub?: string }) {
 
   if (book === undefined) return <TopBar back="library" />;
   if (!book) {
-    return (
-      <>
-        <TopBar back="library" />
-        <p className="empty">This book was deleted.</p>
-      </>
-    );
+    return <Gone>This book was deleted.</Gone>;
   }
 
   const list = chapters ?? [];
@@ -289,7 +285,7 @@ export function BookPage({ id, sub }: { id: string; sub?: string }) {
           <section className="card copy-world-card">
             <p className="small">
               {twin.same ? 'The same novel is already here: ' : 'Is this the same story as another book? '}
-              <b>{twin.book.title}</b> has {twin.names} names, with its places, links and events.
+              <b>{twin.book.title}</b> has {plural(twin.names, 'name')}, with its places, links and events.
             </p>
             <button type="button" className="btn wide" onClick={() => setCopyingWorld(true)}>
               {twin.same ? `Copy the world from ${twin.book.title}` : 'Copy the world from another book'}
@@ -302,7 +298,7 @@ export function BookPage({ id, sub }: { id: string; sub?: string }) {
             <BookMarked size={18} />
             <span>Glossary</span>
             <span className="muted small">
-              {glossaryCount?.all ? `${glossaryCount.all} names` : 'empty'}
+              {glossaryCount?.all ? plural(glossaryCount.all, 'name') : 'empty'}
               {glossaryCount?.review ? ` · ${glossaryCount.review} to check` : ''}
             </span>
           </button>
@@ -638,10 +634,6 @@ function AddChapter({ bookId, next, onClose }: { bookId: string; next: number; o
       </form>
     </Sheet>
   );
-}
-
-function plural(n: number, word: string): string {
-  return `${n} ${word}${n === 1 ? '' : 's'}`;
 }
 
 /** Turns the form's style fields into a BookStyle, or nothing when all are empty. */

@@ -33,6 +33,15 @@ export function backupDue(state: BackupState, firstBookAt: number | undefined, n
   return days >= state.every ? days : undefined;
 }
 
+/**
+ * Which of Home's two notes about keeping books safe to show: they share one card. After "Later" or a fresh backup the
+ * other one waits a day too, so tapping one note away does not bring up the next.
+ */
+export function safetyNote(state: BackupState, firstBookAt: number | undefined, keep: boolean, now: number): { backupDays?: number; keep: boolean } {
+  const quiet = (state.snoozeUntil !== undefined && now < state.snoozeUntil) || (state.lastAt !== undefined && now - state.lastAt < DAY);
+  return { backupDays: backupDue(state, firstBookAt, now), keep: keep && !quiet };
+}
+
 export function snoozeBackup(now = Date.now()): Promise<void> {
   return saveBackupState({ snoozeUntil: now + DAY });
 }

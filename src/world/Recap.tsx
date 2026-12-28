@@ -1,6 +1,8 @@
 import { BookOpen, MapPin, MessageSquare, Quote } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useLive, useOnline } from '../hooks';
+import { htmlLangOfText } from '../languages';
+import { bareTitle } from '../mascot/leftOff';
 import { Wizard } from '../mascot/Wizard';
 import { Face } from '../pages/World';
 import { formatCost } from '../translate/prompt';
@@ -38,6 +40,8 @@ export function Recap({ data, world, onOpen }: { data: WorldData; world: WorldAt
   }
 
   if (!recap) return <div className="world-scroll world-recap" />;
+  // The English title when there is one, without its number.
+  const stopTitle = recap.chapter ? bareTitle(recap.chapter) : '';
   const away = recap.daysAway;
   const greeting = away === undefined ? 'Here is where things stand.' : away >= 3 ? `It has been ${away} days. Here is where we were.` : away >= 1 ? 'Back so soon. Here is where we were.' : 'Here is where things stand.';
   const told = cat?.text ?? recap.soFar?.text;
@@ -69,7 +73,12 @@ export function Recap({ data, world, onOpen }: { data: WorldData; world: WorldAt
             <small>You stopped in</small>
             <b>
               Chapter {recap.chapter.number}
-              {recap.chapter.title && !/^chapter \d+$/i.test(recap.chapter.title) ? ` · ${recap.chapter.title}` : ''}
+              {stopTitle && (
+                <>
+                  {' · '}
+                  <bdi lang={htmlLangOfText(stopTitle, data.book.language)}>{stopTitle}</bdi>
+                </>
+              )}
             </b>
           </span>
           <em>Continue</em>

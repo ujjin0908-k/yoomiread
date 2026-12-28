@@ -112,6 +112,21 @@ export function TopBar({ back, title, right, away }: { back: string; title?: str
   );
 }
 
+/** The page of something that is not there any more, with a way on. */
+export function Gone({ children }: { children: ReactNode }) {
+  return (
+    <>
+      <TopBar back="library" />
+      <main className="page gone">
+        <p className="empty">{children}</p>
+        <a className="btn" href="#/library">
+          Go to the Library
+        </a>
+      </main>
+    </>
+  );
+}
+
 /** Big serif page title used on the tab pages. */
 export function PageTitle({ title, sub, right, icon }: { title: string; sub?: string; right?: ReactNode; icon?: boolean }) {
   return (

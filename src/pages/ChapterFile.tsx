@@ -1,3 +1,4 @@
+import { plural } from '../plural';
 import { FileUp } from 'lucide-react';
 import { useState } from 'react';
 import { Sheet } from '../components';
@@ -54,7 +55,7 @@ export function ChapterFile({ book, chapters, onClose }: { book: Book; chapters:
 
   async function add() {
     if (!found || !picked.length) return;
-    setStatus(`Adding ${picked.length} chapters…`);
+    setStatus(`Adding ${plural(picked.length, 'chapter')}…`);
     setError('');
     try {
       const now = Date.now();
@@ -90,7 +91,7 @@ export function ChapterFile({ book, chapters, onClose }: { book: Book; chapters:
       <div className="form">
         <p className="muted small">
           Add chapters from an ePub or PDF to <b>{book.title}</b>. They join this book, so its cast, places, links and glossary are used
-          for them too. The book has {chapters.length} chapters now.
+          for them too. The book has {plural(chapters.length, 'chapter')} now.
         </p>
 
         {!found && (
@@ -113,7 +114,7 @@ export function ChapterFile({ book, chapters, onClose }: { book: Book; chapters:
         {found && (
           <>
             <p className="small">
-              <b>{found.drafts.length} chapters</b> in {found.name} ({rangeLabel(found.numbers)}).
+              <b>{plural(found.drafts.length, 'chapter')}</b> in {found.name} ({rangeLabel(found.numbers)}).
             </p>
             <div className="range-row" role="group" aria-label="Choose a range of chapters">
               <span className="small">From</span>

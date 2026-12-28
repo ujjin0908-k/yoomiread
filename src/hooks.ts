@@ -1,3 +1,5 @@
+import { readyOrTimeout } from './later';
+import { pageToFetch } from './routes';
 import { noteRoute } from './trail';
 import { liveQuery } from 'dexie';
 import { useEffect, useRef, useState } from 'react';
@@ -63,9 +65,17 @@ export function useRoute(): string[] {
   const shown = useRef(parts);
   useEffect(() => {
     noteRoute(shown.current);
+    let last = 0;
     const onChange = () => {
-      const from = shown.current;
       const to = read();
+      const turn = ++last;
+      const page = pageToFetch(to);
+      if (!page) change(to);
+      // Tapped on somewhere else meanwhile: only the newest page is shown.
+      else void readyOrTimeout(page).then(() => turn === last && change(to));
+    };
+    const change = (to: string[]) => {
+      const from = shown.current;
       shown.current = to;
       noteRoute(to);
       animatePage(

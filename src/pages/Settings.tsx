@@ -1,3 +1,4 @@
+import { plural } from '../plural';
 import { Eye, EyeOff, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { TopBar } from '../components';
@@ -41,7 +42,7 @@ export function Settings() {
     try {
       const backup = parseBackup(await file.text());
       const ok = confirm(
-        `Replace everything here with this backup? (${backup.books.length} books, ${backup.notes.length} notes)`,
+        `Replace everything here with this backup? (${plural(backup.books.length, 'book')}, ${plural(backup.notes.length, 'note')})`,
       );
       if (!ok) return;
       await db.restore(backup);
@@ -64,7 +65,7 @@ export function Settings() {
         <section className="card">
           <h3>Your data</h3>
           <p className="muted">
-            {counts ? `${counts.books} books, ${counts.chapters} chapters, ${counts.notes} notes and highlights.` : '…'}{' '}
+            {counts ? `${plural(counts.books, 'book')}, ${plural(counts.chapters, 'chapter')}, ${plural(counts.notes, 'note')} and highlights.` : '…'}{' '}
             Everything is saved on this device only. Download a backup now and then: if the browser's data is cleared,
             the backup is the only copy of your books and notes.
           </p>
@@ -195,7 +196,7 @@ function TranslationSettings() {
     try {
       const models = await fetchModels(s!);
       update({ models });
-      setNote(`Found ${models.length} models. Set their prices if they are missing.`);
+      setNote(`Found ${plural(models.length, 'model')}. Set their prices if they are missing.`);
     } catch (e) {
       setNote(e instanceof Error ? e.message : 'Could not refresh the models.');
     }
@@ -543,7 +544,7 @@ function AccountCard() {
             <div className="sync-ask" role="alert">
               <p className="small">
                 <b>
-                  Sync wants to remove {sync.held.length} books from this phone
+                  Sync wants to remove {plural(sync.held.length, 'book')} from this phone
                 </b>{' '}
                 because they were deleted on another device: {sync.held.slice(0, 4).map((b) => b.title).join(', ')}
                 {sync.held.length > 4 ? '…' : ''}. Nothing has been removed yet.

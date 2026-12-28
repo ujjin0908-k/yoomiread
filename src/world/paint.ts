@@ -125,10 +125,11 @@ export function useFaces(entries: GlossaryEntry[], onReady: () => void): Map<str
     const next = faces.current;
     next.clear();
     const queue = entries.filter((e) => e.picture).sort((a, b) => Number(b.role === 'main') - Number(a.role === 'main'));
-    const loadNext = () => {
+    const loadNext = (): void => {
       const e = queue.shift();
-      const blob = pictureBlob(e?.picture);
-      if (!e || !blob) return;
+      if (!e) return;
+      const blob = pictureBlob(e.picture);
+      if (!blob) return loadNext();
       const url = URL.createObjectURL(blob);
       urls.push(url);
       const img = new Image();

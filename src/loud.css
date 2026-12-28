@@ -157,6 +157,15 @@ h3 {
   color: var(--accent);
 }
 
+/* ---------- Something that was deleted ---------- */
+
+.gone {
+  text-align: center;
+}
+.gone .empty {
+  padding-bottom: 20px;
+}
+
 /* ---------- Buttons ---------- */
 
 .pill-btn {
@@ -1667,9 +1676,6 @@ body[data-reader='night'] {
 .cast .filter-row {
   margin-bottom: 18px;
 }
-.cast.has-bar {
-  padding-bottom: calc(env(safe-area-inset-bottom) + 110px);
-}
 .cast-label {
   margin: 4px 0 10px;
   font-family: var(--sans);
@@ -1723,19 +1729,12 @@ body[data-reader='night'] {
 .cast-face b {
   display: none;
 }
+/* Under the name, never on the face. */
 .cast-new {
-  position: absolute;
-  right: 8px;
-  top: 8px;
-  z-index: 2;
-  padding: 3px 8px;
-  border-radius: 999px;
-  background: #c8f560;
-  color: #14121f;
-  font-size: 0.62rem;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  margin: -5px 10px 11px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #c22a0c;
 }
 .cast-card-in strong {
   padding: 9px 10px 11px;
@@ -1788,15 +1787,12 @@ button.cast-row {
 .pick-face b {
   font-size: 1rem;
 }
+/* At the top of the people, in the page: fixed at the bottom it always covered part of the cast. */
 .cast-bar {
-  position: fixed;
-  left: 20px;
-  right: 20px;
-  bottom: calc(env(safe-area-inset-bottom) + 22px);
-  z-index: 6;
-  max-width: 600px;
-  margin: 0 auto;
-  height: 56px;
+  display: block;
+  width: 100%;
+  margin: 0 0 20px;
+  height: 50px;
   border: 0;
   border-radius: 999px;
   background: var(--accent);
@@ -1804,7 +1800,6 @@ button.cast-row {
   font-family: var(--display);
   font-weight: 800;
   font-size: 1.05rem;
-  box-shadow: 0 12px 24px rgb(232 50 14 / 0.35);
   cursor: pointer;
 }
 

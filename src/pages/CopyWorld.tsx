@@ -1,3 +1,4 @@
+import { plural } from '../plural';
 import { Copy } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Sheet } from '../components';
@@ -79,9 +80,9 @@ export function CopyWorld({ book, onClose }: { book: Book; onClose: () => void }
         {done ? (
           <>
             <p className="small" role="status">
-              <b>Done.</b> {done.names} names copied
-              {done.matched ? ` (${done.matched} were here already)` : ''}, {done.links} links and {done.events} events.
-              {chinese ? ` ${done.chinese} names got their Chinese from the guide, and the guide added ${done.fromGuide} more.` : ''}
+              <b>Done.</b> {plural(done.names, 'name')} copied
+              {done.matched ? ` (${done.matched} were here already)` : ''}, {plural(done.links, 'link')} and {plural(done.events, 'event')}.
+              {chinese ? ` ${plural(done.chinese, 'name')} got their Chinese from the guide, and the guide added ${done.fromGuide} more.` : ''}
             </p>
             <p className="muted small">
               {from?.book.title} was not changed. The style sample and the story so far are saved with this book; change them later in this book's
@@ -106,7 +107,7 @@ export function CopyWorld({ book, onClose }: { book: Book; onClose: () => void }
               <select value={fromId} disabled={!!busy} onChange={(e) => setFromId(e.target.value)}>
                 {sources.map((s) => (
                   <option key={s.book.id} value={s.book.id}>
-                    {s.book.title} · {s.names} names{sameNovel(book, s.book) ? ' · same novel' : ''}
+                    {s.book.title} · {plural(s.names, 'name')}{sameNovel(book, s.book) ? ' · same novel' : ''}
                   </option>
                 ))}
               </select>

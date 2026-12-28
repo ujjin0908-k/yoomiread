@@ -1,6 +1,6 @@
 import { Check, RotateCcw, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
-import { Empty, PageTitle, TopBar } from '../components';
+import { Gone, Empty, PageTitle, TopBar } from '../components';
 import { db } from '../db';
 import { useLive } from '../hooks';
 import { formatDate, newId } from '../logic';
@@ -22,12 +22,7 @@ export function TheoriesPage({ bookId, chapterId }: { bookId: string; chapterId?
 
   if (book === undefined) return <TopBar back={`book/${bookId}`} />;
   if (!book) {
-    return (
-      <>
-        <TopBar back="library" />
-        <p className="empty">This book was deleted.</p>
-      </>
-    );
+    return <Gone>This book was deleted.</Gone>;
   }
 
   const list = chapters ?? [];

@@ -4,6 +4,9 @@ import { App } from './App';
 import { CrashGuard } from './CrashScreen';
 import { initMotion } from './motion';
 import { startAccount } from './account';
+// These two belong to pages that are fetched later: kept here so all styles stay in one file and in the same order.
+import './world/world.css';
+import './speech/speech.css';
 import './styles.css';
 import './motion.css';
 import './loud.css';
